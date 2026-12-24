@@ -62,7 +62,24 @@ export function attachWebSocketHub(httpServer) {
     }
   };
 
+  const onLeaderboard = ({ matchId, leaderboard }) => {
+    const clients = clientsByMatch.get(matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = JSON.stringify({ type: 'leaderboard', matchId, leaderboard });
+    for (const client of clients) {
+      if (
+        !client.replaying &&
+        client.ws.readyState === WebSocket.OPEN &&
+        client.ws.bufferedAmount <= MAX_BUFFERED_BYTES
+      ) {
+        client.ws.send(payload);
+      }
+    }
+  };
+
   matchEvents.on('ball', onBall);
+  matchEvents.on('leaderboard', onLeaderboard);
 
   const heartbeat = setInterval(() => {
     for (const clients of clientsByMatch.values()) {
@@ -170,6 +187,7 @@ export function attachWebSocketHub(httpServer) {
     close() {
       clearInterval(heartbeat);
       matchEvents.off('ball', onBall);
+      matchEvents.off('leaderboard', onLeaderboard);
       return new Promise((resolve) => wss.close(resolve));
     },
   };

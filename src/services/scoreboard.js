@@ -7,10 +7,13 @@ export function getCurrentInningsBalls(balls) {
     return [];
   }
 
-  const latestInnings = balls[balls.length - 1].innings;
+  const latest = balls[balls.length - 1];
+  const latestInnings = latest.innings;
+  const latestCycle = latest.cycle ?? 1;
   const active = [];
   for (let i = balls.length - 1; i >= 0; i -= 1) {
-    if (balls[i].innings !== latestInnings) {
+    const bCycle = balls[i].cycle ?? 1;
+    if (balls[i].innings !== latestInnings || bCycle !== latestCycle) {
       break;
     }
     active.push(balls[i]);

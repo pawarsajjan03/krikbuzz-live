@@ -13,15 +13,19 @@ CREATE TABLE IF NOT EXISTS matches (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'live',
+  current_cycle INT NOT NULL DEFAULT 1,
   current_innings INT NOT NULL DEFAULT 1,
   current_over INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS current_cycle INT NOT NULL DEFAULT 1;
+
 CREATE TABLE IF NOT EXISTS balls (
   id BIGSERIAL PRIMARY KEY,
   match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
   seq INT NOT NULL,
+  cycle INT NOT NULL DEFAULT 1,
   innings INT NOT NULL,
   over INT NOT NULL,
   ball_in_over INT NOT NULL,
@@ -36,17 +40,25 @@ CREATE TABLE IF NOT EXISTS balls (
   UNIQUE (match_id, seq)
 );
 
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS cycle INT NOT NULL DEFAULT 1;
+
 CREATE TABLE IF NOT EXISTS predictions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  cycle INT NOT NULL DEFAULT 1,
   innings INT NOT NULL,
   over INT NOT NULL,
   bucket TEXT NOT NULL CHECK (bucket IN ('0-5', '6-10', '11+')),
   points_awarded INT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (user_id, match_id, innings, over)
+  UNIQUE (user_id, match_id, cycle, innings, over)
 );
+
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS cycle INT NOT NULL DEFAULT 1;
+ALTER TABLE predictions DROP CONSTRAINT IF EXISTS predictions_user_id_match_id_innings_over_key;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_unique_cycle
+  ON predictions (user_id, match_id, cycle, innings, over);
 
 CREATE TABLE IF NOT EXISTS chat_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

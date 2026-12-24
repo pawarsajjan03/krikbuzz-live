@@ -1,5 +1,6 @@
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
+import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard } from './scoreboard.js';
 
 const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
@@ -64,12 +65,13 @@ export function formatBall(row) {
 export async function generateNextBall(matchId) {
   const client = await getPool().connect();
   let savedRow;
+  let overFinished = false;
 
   try {
     await client.query('BEGIN');
 
     const matchRes = await client.query(
-      `SELECT id, current_innings, current_over
+      `SELECT id, current_cycle, current_innings, current_over
        FROM matches
        WHERE id = $1
        FOR UPDATE`,
@@ -81,20 +83,25 @@ export async function generateNextBall(matchId) {
       return null;
     }
 
-    const ballsRes = await client.query(
-      `SELECT seq, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
+    let cycle = matchRes.rows[0].current_cycle ?? 1;
+
+    const maxSeqRes = await client.query(
+      `SELECT COALESCE(MAX(seq), 0)::int AS max_seq
        FROM balls
-       WHERE match_id = $1
-       ORDER BY seq ASC`,
+       WHERE match_id = $1`,
       [matchId]
+    );
+    const nextSeq = maxSeqRes.rows[0].max_seq + 1;
+
+    const ballsRes = await client.query(
+      `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
+       FROM balls
+       WHERE match_id = $1 AND cycle = $2
+       ORDER BY seq ASC`,
+      [matchId, cycle]
     );
 
     const existingBalls = ballsRes.rows;
-    const nextSeq =
-      existingBalls.length > 0
-        ? existingBalls[existingBalls.length - 1].seq + 1
-        : 1;
-
     const currentScore = computeScoreboard(existingBalls);
     const inningsEnded =
       currentScore.wickets >= 10 || currentScore.legalBalls >= 120;
@@ -103,7 +110,12 @@ export async function generateNextBall(matchId) {
     let legalBallsInInnings = currentScore.legalBalls;
 
     if (inningsEnded) {
-      innings = innings === 1 ? 2 : 1;
+      if (innings === 1) {
+        innings = 2;
+      } else {
+        innings = 1;
+        cycle += 1;
+      }
       legalBallsInInnings = 0;
     }
 
@@ -119,19 +131,22 @@ export async function generateNextBall(matchId) {
       ? ((nextLegalCount - 1) % 6) + 1
       : (legalBallsInInnings % 6);
 
+    overFinished = outcome.isLegal && nextLegalCount % 6 === 0;
+
     const batsman = BATTERS[nextSeq % BATTERS.length];
     const bowler = BOWLERS[over % BOWLERS.length];
 
     const insertRes = await client.query(
       `INSERT INTO balls (
-         match_id, seq, innings, over, ball_in_over,
+         match_id, seq, cycle, innings, over, ball_in_over,
          batsman, bowler, runs, extras, is_legal, is_wicket, commentary
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL)
        RETURNING *`,
       [
         matchId,
         nextSeq,
+        cycle,
         innings,
         over,
         ballInOver,
@@ -148,9 +163,9 @@ export async function generateNextBall(matchId) {
 
     await client.query(
       `UPDATE matches
-       SET current_innings = $2, current_over = $3
+       SET current_cycle = $2, current_innings = $3, current_over = $4
        WHERE id = $1`,
-      [matchId, innings, over]
+      [matchId, cycle, innings, over]
     );
 
     await client.query('COMMIT');
@@ -163,6 +178,13 @@ export async function generateNextBall(matchId) {
 
   const ball = formatBall(savedRow);
   matchEvents.emit('ball', ball);
+
+  if (overFinished) {
+    scoreCompletedOver(matchId, savedRow.cycle, savedRow.innings, savedRow.over).catch(
+      (err) => console.error('Over scoring failed:', err.message)
+    );
+  }
+
   return ball;
 }
 
