@@ -1,5 +1,6 @@
 import express from 'express';
 import authRoutes from './routes/auth.js';
+import matchRoutes from './routes/matches.js';
 
 /**
  * Create and configure the Express application.
@@ -13,6 +14,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/matches', matchRoutes);
 
   return app;
 }

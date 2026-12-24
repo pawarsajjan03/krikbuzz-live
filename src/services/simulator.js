@@ -1,0 +1,202 @@
+import { getPool } from '../db/pool.js';
+import { matchEvents } from '../events/matchEvents.js';
+import { computeScoreboard } from './scoreboard.js';
+
+const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
+const BOWLERS = ['Starc', 'Cummins', 'Hazlewood', 'Zampa', 'Marsh'];
+
+// Weighted delivery templates to ensure fours, sixes, wickets, wides, and no-balls appear
+const OUTCOMES = [
+  { runs: 0, extras: 0, isLegal: true, isWicket: false },
+  { runs: 1, extras: 0, isLegal: true, isWicket: false },
+  { runs: 2, extras: 0, isLegal: true, isWicket: false },
+  { runs: 4, extras: 0, isLegal: true, isWicket: false },
+  { runs: 6, extras: 0, isLegal: true, isWicket: false },
+  { runs: 0, extras: 1, isLegal: false, isWicket: false }, // wide
+  { runs: 1, extras: 1, isLegal: false, isWicket: false }, // no-ball
+  { runs: 0, extras: 0, isLegal: true, isWicket: true },   // wicket
+];
+
+let simulatorTimer = null;
+let isTickRunning = false;
+
+function pickRandom(items) {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+/**
+ * Ensure the always-live "demo" match exists in the database.
+ */
+export async function ensureDemoMatch() {
+  await getPool().query(
+    `INSERT INTO matches (id, title, status, current_innings, current_over)
+     VALUES ('demo', 'India vs Australia (Live Demo)', 'live', 1, 0)
+     ON CONFLICT (id) DO NOTHING`
+  );
+}
+
+/**
+ * Map a database ball row to the public API/WS ball shape.
+ */
+export function formatBall(row) {
+  return {
+    seq: row.seq,
+    matchId: row.match_id,
+    innings: row.innings,
+    over: row.over,
+    ball: row.ball_in_over,
+    batsman: row.batsman,
+    bowler: row.bowler,
+    runs: row.runs,
+    extras: row.extras,
+    isLegal: row.is_legal,
+    isWicket: row.is_wicket,
+    commentary: row.commentary,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Generate and save the next ball for a match inside a transaction.
+ * Locks the match row with FOR UPDATE so concurrent writers cannot collide on seq.
+ */
+export async function generateNextBall(matchId) {
+  const client = await getPool().connect();
+  let savedRow;
+
+  try {
+    await client.query('BEGIN');
+
+    const matchRes = await client.query(
+      `SELECT id, current_innings, current_over
+       FROM matches
+       WHERE id = $1
+       FOR UPDATE`,
+      [matchId]
+    );
+
+    if (matchRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const ballsRes = await client.query(
+      `SELECT seq, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
+       FROM balls
+       WHERE match_id = $1
+       ORDER BY seq ASC`,
+      [matchId]
+    );
+
+    const existingBalls = ballsRes.rows;
+    const nextSeq =
+      existingBalls.length > 0
+        ? existingBalls[existingBalls.length - 1].seq + 1
+        : 1;
+
+    const currentScore = computeScoreboard(existingBalls);
+    const inningsEnded =
+      currentScore.wickets >= 10 || currentScore.legalBalls >= 120;
+
+    let innings = currentScore.innings;
+    let legalBallsInInnings = currentScore.legalBalls;
+
+    if (inningsEnded) {
+      innings = innings === 1 ? 2 : 1;
+      legalBallsInInnings = 0;
+    }
+
+    const outcome = pickRandom(OUTCOMES);
+    const nextLegalCount = outcome.isLegal
+      ? legalBallsInInnings + 1
+      : legalBallsInInnings;
+
+    const over = outcome.isLegal
+      ? Math.floor((nextLegalCount - 1) / 6)
+      : Math.floor(legalBallsInInnings / 6);
+    const ballInOver = outcome.isLegal
+      ? ((nextLegalCount - 1) % 6) + 1
+      : (legalBallsInInnings % 6);
+
+    const batsman = BATTERS[nextSeq % BATTERS.length];
+    const bowler = BOWLERS[over % BOWLERS.length];
+
+    const insertRes = await client.query(
+      `INSERT INTO balls (
+         match_id, seq, innings, over, ball_in_over,
+         batsman, bowler, runs, extras, is_legal, is_wicket, commentary
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
+       RETURNING *`,
+      [
+        matchId,
+        nextSeq,
+        innings,
+        over,
+        ballInOver,
+        batsman,
+        bowler,
+        outcome.runs,
+        outcome.extras,
+        outcome.isLegal,
+        outcome.isWicket,
+      ]
+    );
+
+    savedRow = insertRes.rows[0];
+
+    await client.query(
+      `UPDATE matches
+       SET current_innings = $2, current_over = $3
+       WHERE id = $1`,
+      [matchId, innings, over]
+    );
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const ball = formatBall(savedRow);
+  matchEvents.emit('ball', ball);
+  return ball;
+}
+
+/**
+ * Start the single always-live simulator loop for the "demo" match.
+ * Safe to call multiple times; only one interval runs per server.
+ */
+export function startSimulator(intervalMs = 2500) {
+  if (simulatorTimer) {
+    return;
+  }
+
+  simulatorTimer = setInterval(async () => {
+    if (isTickRunning) {
+      return;
+    }
+    isTickRunning = true;
+    try {
+      await generateNextBall('demo');
+    } catch (err) {
+      console.error('Simulator tick failed:', err.message);
+    } finally {
+      isTickRunning = false;
+    }
+  }, intervalMs);
+
+  simulatorTimer.unref?.();
+}
+
+/**
+ * Stop the simulator loop cleanly.
+ */
+export function stopSimulator() {
+  if (simulatorTimer) {
+    clearInterval(simulatorTimer);
+    simulatorTimer = null;
+  }
+}
