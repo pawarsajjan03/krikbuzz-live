@@ -1,6 +1,5 @@
-const DEFAULT_BASE_URL =
-  'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 /**
  * Read LLM provider settings from environment variables.
@@ -9,12 +8,12 @@ export function getLlmConfig() {
   return {
     apiKey: process.env.LLM_API_KEY || '',
     model: process.env.LLM_MODEL || DEFAULT_MODEL,
-    baseUrl: process.env.LLM_BASE_URL || DEFAULT_BASE_URL,
+    baseUrl: (process.env.LLM_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
   };
 }
 
 /**
- * Call an OpenAI-compatible chat completions endpoint expecting JSON output.
+ * Call the Google AI Studio / Gemini generateContent API expecting JSON output.
  * Enforces an AbortController timeout and never logs secrets.
  */
 export async function callLlmJson({
@@ -28,34 +27,49 @@ export async function callLlmJson({
     throw new Error('LLM_API_KEY is not configured');
   }
 
+  const endpoint = `${baseUrl}/${encodeURIComponent(model)}:generateContent`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetchImpl(baseUrl, {
+    const res = await fetchImpl(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+        'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }],
+          },
         ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+        },
       }),
       signal: controller.signal,
     });
 
     if (!res.ok) {
-      throw new Error(`LLM HTTP ${res.status}`);
+      let shortMsg = res.statusText || 'Request failed';
+      try {
+        const rawErr = await res.text();
+        const parsed = JSON.parse(rawErr);
+        shortMsg = parsed?.error?.message || rawErr;
+      } catch {
+        // keep fallback shortMsg
+      }
+      throw new Error(`LLM HTTP ${res.status}: ${String(shortMsg).slice(0, 160)}`);
     }
 
     const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content;
+    const content = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (typeof content !== 'string') {
       throw new Error('LLM returned empty content');
     }
