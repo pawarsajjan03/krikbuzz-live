@@ -4,6 +4,9 @@
   "description": "Real-time cricket match centre with WebSockets, predictions, chat, and AI",
   "type": "module",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seed-admin.js",

@@ -2,6 +2,8 @@
 
 A real-time mobile-first cricket match centre with live ball-by-ball WebSocket streaming, reconnect replay, over predictions, moderated fan chat, and AI commentary & Q&A.
 
+- **Live URL**: `https://<your-render-service>.onrender.com` *(placeholder — update after Render deploy)*
+
 ## Setup & Run
 
 1. Install dependencies:

@@ -21,11 +21,16 @@ export function getPool() {
     }
 
     const useSsl =
-      connectionString.includes('sslmode=require') ||
+      connectionString.includes('sslmode=') ||
       connectionString.includes('neon.tech');
 
+    const normalizedUrl = connectionString.replace(
+      /sslmode=(prefer|require|verify-ca)\b/i,
+      'sslmode=verify-full'
+    );
+
     pool = new Pool({
-      connectionString,
+      connectionString: normalizedUrl,
       ssl: useSsl ? { rejectUnauthorized: false } : false,
     });
   }
