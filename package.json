@@ -1,0 +1,19 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "description": "Real-time cricket match centre with WebSockets, predictions, chat, and AI",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "seed:admin": "node src/scripts/seed-admin.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.14.1"
+  }
+}

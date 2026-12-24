@@ -1,0 +1,18 @@
+import express from 'express';
+import authRoutes from './routes/auth.js';
+
+/**
+ * Create and configure the Express application.
+ */
+export function createApp() {
+  const app = express();
+  app.use(express.json());
+
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  app.use('/api/auth', authRoutes);
+
+  return app;
+}
