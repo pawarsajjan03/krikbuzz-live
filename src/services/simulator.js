@@ -5,24 +5,25 @@ import { computeScoreboard } from './scoreboard.js';
 const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
 const BOWLERS = ['Starc', 'Cummins', 'Hazlewood', 'Zampa', 'Marsh'];
 
-// Weighted delivery templates to ensure fours, sixes, wickets, wides, and no-balls appear
-const OUTCOMES = [
-  { runs: 0, extras: 0, isLegal: true, isWicket: false },
-  { runs: 1, extras: 0, isLegal: true, isWicket: false },
-  { runs: 2, extras: 0, isLegal: true, isWicket: false },
-  { runs: 4, extras: 0, isLegal: true, isWicket: false },
-  { runs: 6, extras: 0, isLegal: true, isWicket: false },
-  { runs: 0, extras: 1, isLegal: false, isWicket: false }, // wide
-  { runs: 1, extras: 1, isLegal: false, isWicket: false }, // no-ball
-  { runs: 0, extras: 0, isLegal: true, isWicket: true },   // wicket
-];
+// Realistic delivery distribution:
+// ~4% extras (wides / no-balls); among legal balls: ~35% dot, 30% 1, 10% 2, 3% 3, 12% 4, 4% 6, 3% wicket
+function pickRealisticOutcome() {
+  const r = Math.random();
+  if (r < 0.02) return { runs: 0, extras: 1, isLegal: false, isWicket: false }; // wide
+  if (r < 0.04) return { runs: 1, extras: 1, isLegal: false, isWicket: false }; // no-ball
+
+  const legal = Math.random();
+  if (legal < 0.36) return { runs: 0, extras: 0, isLegal: true, isWicket: false }; // dot
+  if (legal < 0.67) return { runs: 1, extras: 0, isLegal: true, isWicket: false }; // single
+  if (legal < 0.77) return { runs: 2, extras: 0, isLegal: true, isWicket: false }; // two
+  if (legal < 0.80) return { runs: 3, extras: 0, isLegal: true, isWicket: false }; // three
+  if (legal < 0.925) return { runs: 4, extras: 0, isLegal: true, isWicket: false }; // four
+  if (legal < 0.968) return { runs: 6, extras: 0, isLegal: true, isWicket: false }; // six
+  return { runs: 0, extras: 0, isLegal: true, isWicket: true }; // wicket
+}
 
 let simulatorTimer = null;
 let isTickRunning = false;
-
-function pickRandom(items) {
-  return items[Math.floor(Math.random() * items.length)];
-}
 
 /**
  * Ensure the always-live "demo" match exists in the database.
@@ -106,7 +107,7 @@ export async function generateNextBall(matchId) {
       legalBallsInInnings = 0;
     }
 
-    const outcome = pickRandom(OUTCOMES);
+    const outcome = pickRealisticOutcome();
     const nextLegalCount = outcome.isLegal
       ? legalBallsInInnings + 1
       : legalBallsInInnings;
