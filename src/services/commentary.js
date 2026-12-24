@@ -1,0 +1,193 @@
+import { getPool } from '../db/pool.js';
+import { matchEvents } from '../events/matchEvents.js';
+import { callLlmJson } from './llm.js';
+
+const KNOWN_PLAYERS = [
+  'Rohit',
+  'Virat',
+  'Surya',
+  'Gill',
+  'Hardik',
+  'Pant',
+  'Starc',
+  'Cummins',
+  'Hazlewood',
+  'Zampa',
+  'Marsh',
+];
+
+const commentaryCallTimestamps = [];
+
+/**
+ * Deterministic one-line template commentary used as fallback or when rate-limited.
+ */
+export function buildTemplateCommentary(ball) {
+  if (ball.isWicket) {
+    return `OUT! ${ball.bowler} strikes and ${ball.batsman} has to walk back!`;
+  }
+  if (!ball.isLegal) {
+    const total = Number(ball.runs || 0) + Number(ball.extras || 0);
+    if (Number(ball.runs || 0) === 0) {
+      return `Wide ball from ${ball.bowler}, ${total} extra run added.`;
+    }
+    return `No-ball by ${ball.bowler}! ${total} runs added to the total.`;
+  }
+  if (ball.runs === 6) {
+    return `SIX! ${ball.batsman} launches ${ball.bowler} high over the boundary!`;
+  }
+  if (ball.runs === 4) {
+    return `FOUR! ${ball.batsman} finds the boundary off ${ball.bowler}.`;
+  }
+  if (ball.runs === 0) {
+    return `Dot ball, ${ball.batsman} defends ${ball.bowler} solidly.`;
+  }
+  return `${ball.batsman} takes ${ball.runs} run${ball.runs === 1 ? '' : 's'} off ${ball.bowler}.`;
+}
+
+function isPriorityBall(ball) {
+  return Boolean(ball.isWicket || (ball.isLegal && (ball.runs === 4 || ball.runs === 6)));
+}
+
+/**
+ * Check per-minute LLM commentary call budget, prioritizing wickets, fours, and sixes.
+ */
+export function canUseCommentaryLlm(ball, now = Date.now(), timestamps = commentaryCallTimestamps) {
+  const limit = Number(process.env.COMMENTARY_LLM_PER_MIN ?? 8);
+  if (!Number.isFinite(limit) || limit <= 0) {
+    return false;
+  }
+
+  const cutoff = now - 60_000;
+  while (timestamps.length > 0 && timestamps[0] <= cutoff) {
+    timestamps.shift();
+  }
+
+  if (timestamps.length >= limit) {
+    return false;
+  }
+
+  // Reserve the last 25% of the per-minute budget for wickets, fours, and sixes
+  const nonPriorityCap = limit >= 4 ? Math.ceil(limit * 0.75) : limit;
+  if (!isPriorityBall(ball) && timestamps.length >= nonPriorityCap) {
+    return false;
+  }
+
+  timestamps.push(now);
+  return true;
+}
+
+/**
+ * Validate LLM commentary: <= 20 words, only allowed numbers and ball players.
+ */
+export function isCommentaryValid(text, ball, score) {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+
+  const words = trimmed.split(/\s+/);
+  if (words.length > 20) return false;
+
+  const allowedNumbers = new Set([
+    String(ball.runs),
+    String(ball.extras),
+    String(Number(ball.runs || 0) + Number(ball.extras || 0)),
+    String(ball.over),
+    String(ball.over + 1),
+    String(ball.ball),
+    String(ball.seq),
+    String(score.runs),
+    String(score.wickets),
+    String(score.overs),
+  ]);
+
+  const foundNumbers = trimmed.match(/\d+(?:\.\d+)?/g) || [];
+  for (const num of foundNumbers) {
+    if (!allowedNumbers.has(num)) {
+      return false;
+    }
+  }
+
+  const allowedPlayers = new Set([
+    String(ball.batsman).toLowerCase(),
+    String(ball.bowler).toLowerCase(),
+  ]);
+
+  for (const player of KNOWN_PLAYERS) {
+    const regex = new RegExp(`\\b${player}\\b`, 'i');
+    if (regex.test(trimmed) && !allowedPlayers.has(player.toLowerCase())) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Generate one line of commentary (LLM with guardrails, or deterministic template).
+ */
+export async function generateCommentaryLine(
+  ball,
+  score,
+  { llmCall = callLlmJson, timeoutMs = 3000, timestamps = commentaryCallTimestamps } = {}
+) {
+  if (!canUseCommentaryLlm(ball, Date.now(), timestamps)) {
+    return buildTemplateCommentary(ball);
+  }
+
+  const systemPrompt = [
+    'You are a cricket commentator.',
+    'Write ONE short, lively line of commentary (max 20 words) using ONLY the JSON ball facts provided.',
+    'Never invent player names, numbers, or events.',
+    'Reply with JSON only: {"commentary": "..."}.',
+  ].join(' ');
+
+  const userPrompt = JSON.stringify({
+    batsman: ball.batsman,
+    bowler: ball.bowler,
+    runs: ball.runs,
+    extras: ball.extras,
+    isLegal: ball.isLegal,
+    isWicket: ball.isWicket,
+    over: ball.over,
+    ball: ball.ball,
+    score: {
+      runs: score.runs,
+      wickets: score.wickets,
+      overs: score.overs,
+    },
+  });
+
+  try {
+    const result = await llmCall({ systemPrompt, userPrompt, timeoutMs });
+    const line = result?.commentary?.trim();
+    if (isCommentaryValid(line, ball, score)) {
+      return line;
+    }
+  } catch (err) {
+    console.warn(`Commentary LLM fallback: ${err.message}`);
+  }
+
+  return buildTemplateCommentary(ball);
+}
+
+/**
+ * Generate commentary in the background, save to DB, and broadcast via WS.
+ */
+export async function generateAndSaveCommentary(ball, score, options = {}) {
+  const text = await generateCommentaryLine(ball, score, options);
+
+  await getPool().query(
+    `UPDATE balls
+     SET commentary = $1
+     WHERE match_id = $2 AND seq = $3`,
+    [text, ball.matchId, ball.seq]
+  );
+
+  matchEvents.emit('commentary', {
+    matchId: ball.matchId,
+    seq: ball.seq,
+    text,
+  });
+
+  return text;
+}

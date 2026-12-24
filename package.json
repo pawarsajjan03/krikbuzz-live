@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seed-admin.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

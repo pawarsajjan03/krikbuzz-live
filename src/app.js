@@ -1,4 +1,5 @@
 import express from 'express';
+import { createAskRouter } from './routes/ask.js';
 import authRoutes from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
 import matchRoutes from './routes/matches.js';
@@ -19,6 +20,7 @@ export function createApp(options = {}) {
   app.use('/api/matches', matchRoutes);
   app.use('/api/matches', predictionRoutes);
   app.use('/api/matches', createChatRouter(options));
+  app.use('/api/matches', createAskRouter(options));
 
   return app;
 }

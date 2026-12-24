@@ -44,6 +44,32 @@ export function requireAuth(req, res, next) {
 }
 
 /**
+ * Optional auth middleware: attaches req.user if a valid Bearer token is present,
+ * otherwise sets req.user = null and continues.
+ */
+export function optionalAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    req.user = null;
+    return next();
+  }
+
+  const token = header.slice(7).trim();
+  try {
+    const payload = jwt.verify(token, getJwtSecret());
+    req.user = {
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      role: payload.role,
+    };
+  } catch {
+    req.user = null;
+  }
+  return next();
+}
+
+/**
  * Express middleware that restricts access to users with the admin role.
  */
 export function requireAdmin(req, res, next) {

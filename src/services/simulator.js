@@ -1,5 +1,6 @@
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
+import { generateAndSaveCommentary } from './commentary.js';
 import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard } from './scoreboard.js';
 
@@ -65,6 +66,7 @@ export function formatBall(row) {
 export async function generateNextBall(matchId) {
   const client = await getPool().connect();
   let savedRow;
+  let scoreAfter;
   let overFinished = false;
 
   try {
@@ -160,6 +162,10 @@ export async function generateNextBall(matchId) {
     );
 
     savedRow = insertRes.rows[0];
+    scoreAfter = computeScoreboard([
+      ...existingBalls.filter((b) => b.innings === innings),
+      savedRow,
+    ]);
 
     await client.query(
       `UPDATE matches
@@ -178,6 +184,10 @@ export async function generateNextBall(matchId) {
 
   const ball = formatBall(savedRow);
   matchEvents.emit('ball', ball);
+
+  generateAndSaveCommentary(ball, scoreAfter).catch((err) =>
+    console.error('Commentary generation failed:', err.message)
+  );
 
   if (overFinished) {
     scoreCompletedOver(matchId, savedRow.cycle, savedRow.innings, savedRow.over).catch(
