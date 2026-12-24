@@ -78,8 +78,25 @@ export function attachWebSocketHub(httpServer) {
     }
   };
 
+  const onChat = ({ id, matchId, name, text, createdAt }) => {
+    const clients = clientsByMatch.get(matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = JSON.stringify({ type: 'chat', id, name, text, createdAt });
+    for (const client of clients) {
+      if (
+        !client.replaying &&
+        client.ws.readyState === WebSocket.OPEN &&
+        client.ws.bufferedAmount <= MAX_BUFFERED_BYTES
+      ) {
+        client.ws.send(payload);
+      }
+    }
+  };
+
   matchEvents.on('ball', onBall);
   matchEvents.on('leaderboard', onLeaderboard);
+  matchEvents.on('chat', onChat);
 
   const heartbeat = setInterval(() => {
     for (const clients of clientsByMatch.values()) {
@@ -188,6 +205,7 @@ export function attachWebSocketHub(httpServer) {
       clearInterval(heartbeat);
       matchEvents.off('ball', onBall);
       matchEvents.off('leaderboard', onLeaderboard);
+      matchEvents.off('chat', onChat);
       return new Promise((resolve) => wss.close(resolve));
     },
   };

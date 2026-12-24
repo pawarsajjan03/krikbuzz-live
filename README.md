@@ -29,6 +29,10 @@ A real-time mobile-first cricket match centre with live ball-by-ball WebSocket s
 - **Admin**: Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` after running `npm run seed:admin`. Log in via `POST /api/auth/login`.
 - **Fan**: Sign up via `POST /api/auth/signup` with `{ "email": "...", "password": "...", "name": "..." }` (minimum 6-character password), then log in via `POST /api/auth/login`.
 
+## Security Notes
+
+- **Safe chat rendering**: Always render user-submitted chat text using `textContent` (or framework-escaped bindings) — never `innerHTML` — to prevent XSS.
+
 ## Documents
 
 - [PROBLEM.md](./PROBLEM.md) — Original problem statement and evaluation checklist
