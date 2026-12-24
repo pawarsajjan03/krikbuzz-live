@@ -246,4 +246,30 @@ describe('Predictions and leaderboard API', () => {
     const notFound = await fetch(`${baseUrl}/api/matches/unknown-xyz/leaderboard`);
     assert.equal(notFound.status, 404);
   });
+
+  it('returns next predictable over and user predictions for authenticated fans', async () => {
+    const unauthNext = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions/next`);
+    assert.equal(unauthNext.status, 401);
+
+    const nextRes = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions/next`, {
+      headers: { Authorization: `Bearer ${users[0].token}` },
+    });
+    assert.equal(nextRes.status, 200);
+    const nextData = await nextRes.json();
+    assert.equal(nextData.innings, 1);
+    assert.equal(nextData.over, 1);
+    assert.equal(nextData.cycle, 1);
+    assert.equal(nextData.locked, false);
+    assert.equal(nextData.prediction, null);
+
+    const mineRes = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions/mine`, {
+      headers: { Authorization: `Bearer ${users[0].token}` },
+    });
+    assert.equal(mineRes.status, 200);
+    const mineData = await mineRes.json();
+    assert.equal(mineData.predictions.length, 1);
+    assert.equal(mineData.predictions[0].bucket, '6-10');
+    assert.equal(mineData.predictions[0].points_awarded, 10);
+    assert.equal(mineData.predictions[0].over, 0);
+  });
 });

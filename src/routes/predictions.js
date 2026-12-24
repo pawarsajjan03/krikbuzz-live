@@ -87,6 +87,86 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
   }
 });
 
+router.get('/:id/predictions/next', requireAuth, async (req, res) => {
+  const matchId = req.params.id;
+
+  try {
+    const matchRes = await getPool().query(
+      `SELECT id, current_cycle
+       FROM matches
+       WHERE id = $1`,
+      [matchId]
+    );
+    if (matchRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const currentCycle = matchRes.rows[0].current_cycle ?? 1;
+    const ballsRes = await getPool().query(
+      `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
+       FROM balls
+       WHERE match_id = $1 AND cycle = $2
+       ORDER BY seq ASC`,
+      [matchId, currentCycle]
+    );
+
+    const nextTarget = getNextPredictableOver(currentCycle, ballsRes.rows);
+    const existingRes = await getPool().query(
+      `SELECT id, bucket, innings, over, cycle
+       FROM predictions
+       WHERE user_id = $1 AND match_id = $2 AND cycle = $3 AND innings = $4 AND over = $5`,
+      [req.user.id, matchId, nextTarget.cycle, nextTarget.innings, nextTarget.over]
+    );
+
+    return res.status(200).json({
+      innings: nextTarget.innings,
+      over: nextTarget.over,
+      cycle: nextTarget.cycle,
+      locked: false,
+      prediction: existingRes.rows[0] || null,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to determine next over' });
+  }
+});
+
+router.get('/:id/predictions/mine', requireAuth, async (req, res) => {
+  const matchId = req.params.id;
+
+  try {
+    const matchRes = await getPool().query(
+      'SELECT id FROM matches WHERE id = $1',
+      [matchId]
+    );
+    if (matchRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const predsRes = await getPool().query(
+      `SELECT id, cycle, innings, over, bucket, points_awarded, created_at
+       FROM predictions
+       WHERE user_id = $1 AND match_id = $2
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [req.user.id, matchId]
+    );
+
+    return res.status(200).json({
+      predictions: predsRes.rows.map((r) => ({
+        id: r.id,
+        cycle: r.cycle,
+        innings: r.innings,
+        over: r.over,
+        bucket: r.bucket,
+        points_awarded: r.points_awarded,
+        createdAt: r.created_at,
+      })),
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load predictions' });
+  }
+});
+
 router.get('/:id/leaderboard', async (req, res) => {
   const matchId = req.params.id;
 

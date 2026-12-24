@@ -177,5 +177,20 @@ describe('Matches, balls, and simulator API', () => {
       sinceData.balls.map((b) => b.seq),
       [3, 4, 5]
     );
+
+    const lastRes = await fetch(
+      `${baseUrl}/api/matches/${testMatchId}/balls?last=2`
+    );
+    assert.equal(lastRes.status, 200);
+    const lastData = await lastRes.json();
+    assert.deepEqual(
+      lastData.balls.map((b) => b.seq),
+      [4, 5]
+    );
+
+    const badLast = await fetch(
+      `${baseUrl}/api/matches/${testMatchId}/balls?last=0`
+    );
+    assert.equal(badLast.status, 400);
   });
 });

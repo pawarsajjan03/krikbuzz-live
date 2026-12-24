@@ -46,8 +46,8 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
     ```json
     { "matches": [ { "id": "demo", "title": "...", "status": "live", "score": {...} } ] }
     ```
-- `GET /api/matches/:id/balls?since=<seq>`
-  - Returns every ball strictly after `seq` in ascending `seq` order.
+- `GET /api/matches/:id/balls?since=<seq>` (optional `&last=<N>`, max `200`)
+  - Returns every ball strictly after `seq` in ascending `seq` order. If `last=<N>` is provided, returns only the most recent `N` balls (capped at `200`) in ascending `seq` order.
   - **Response (`200`)**:
     ```json
     { "balls": [ { "seq": 1, "innings": 1, "over": 0, "ball": 1, "runs": 0, "isLegal": true, "isWicket": false, "commentary": "..." } ] }
@@ -86,6 +86,10 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
     ```json
     { "prediction": { "id": "...", "innings": 1, "over": 3, "bucket": "6-10" } }
     ```
+- `GET /api/matches/:id/predictions/next` (Authenticated)
+  - Returns the next unstarted over `{ "innings": 1, "over": 3, "cycle": 1, "locked": false, "prediction": null | { "id": "...", "bucket": "...", "innings": 1, "over": 3, "cycle": 1 } }`.
+- `GET /api/matches/:id/predictions/mine` (Authenticated)
+  - Returns `{ "predictions": [ { "id": "...", "cycle": 1, "innings": 1, "over": 2, "bucket": "6-10", "points_awarded": 10, "createdAt": "..." } ] }`.
 - `GET /api/matches/:id/leaderboard`
   - **Response (`200`)**:
     ```json

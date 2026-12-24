@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Krikbuzz Live — Match Centre</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="brand">Krikbuzz Live</h1>
+      <span id="ws-status" class="status-badge status-offline" aria-live="polite">Offline</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Panel -->
+    <section class="card" aria-labelledby="auth-heading">
+      <div class="card-head">
+        <h2 id="auth-heading">Fan Account</h2>
+        <div id="auth-tabs" class="tab-group">
+          <button type="button" id="tab-login" class="btn btn-secondary btn-sm" aria-pressed="true">Log In</button>
+          <button type="button" id="tab-signup" class="btn btn-secondary btn-sm" aria-pressed="false">Sign Up</button>
+        </div>
+      </div>
+
+      <form id="auth-form" class="stack" novalidate>
+        <div id="signup-name-row" class="field hidden">
+          <label for="auth-name">Name</label>
+          <input id="auth-name" name="name" type="text" autocomplete="name" placeholder="Your name" />
+        </div>
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="fan@example.com" />
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Min 6 characters" />
+        </div>
+        <button type="submit" id="auth-submit" class="btn btn-primary">Log In</button>
+        <p id="auth-error" class="msg-error hidden" role="alert"></p>
+      </form>
+
+      <div id="auth-logged-in" class="logged-in-bar hidden">
+        <p>Signed in as <strong id="auth-user-name"></strong></p>
+        <button type="button" id="logout-btn" class="btn btn-secondary">Log Out</button>
+      </div>
+    </section>
+
+    <!-- Live Scoreboard & Feed -->
+    <section class="card" aria-labelledby="match-heading">
+      <div class="card-head">
+        <h2 id="match-heading">Live Match</h2>
+        <span id="match-scope" class="muted">Innings 1</span>
+      </div>
+
+      <div id="match-loading" class="state-msg">Loading live scoreboard...</div>
+      <div id="match-error" class="state-msg msg-error hidden">
+        <span>Could not load match data.</span>
+        <button type="button" id="match-retry" class="btn btn-secondary btn-sm">Retry</button>
+      </div>
+
+      <div id="scoreboard-box" class="scoreboard hidden">
+        <div class="score-main">
+          <span id="score-runs-wkts" class="score-big">0/0</span>
+          <span id="score-overs" class="score-overs">0.0 ov</span>
+        </div>
+        <div class="score-meta">
+          <span>Run Rate: <strong id="score-rr">0.00</strong></span>
+        </div>
+        <p id="latest-ball-live" class="sr-only" aria-live="polite"></p>
+        <div class="over-chips-wrap">
+          <span class="chips-label">This over:</span>
+          <div id="over-chips" class="over-chips"></div>
+        </div>
+      </div>
+
+      <h3 class="sub-heading">Ball-by-Ball</h3>
+      <p id="balls-empty" class="state-msg hidden">Waiting for the first ball...</p>
+      <ul id="ball-feed" class="ball-feed"></ul>
+    </section>
+
+    <div class="grid-two">
+      <!-- Predictions Panel -->
+      <section class="card" aria-labelledby="pred-heading">
+        <h2 id="pred-heading">Over Predictions</h2>
+        <p id="pred-login-prompt" class="state-msg">Log in above to predict the next over and earn leaderboard points.</p>
+
+        <div id="pred-body" class="stack hidden">
+          <p id="pred-next-label" class="pred-target">Loading next over...</p>
+          <div class="bucket-group" role="group" aria-label="Select runs bucket">
+            <button type="button" class="btn btn-bucket" data-bucket="0-5" aria-pressed="false">0-5</button>
+            <button type="button" class="btn btn-bucket" data-bucket="6-10" aria-pressed="false">6-10</button>
+            <button type="button" class="btn btn-bucket" data-bucket="11+" aria-pressed="false">11+</button>
+          </div>
+          <button type="button" id="pred-submit" class="btn btn-primary" disabled>Predict</button>
+          <p id="pred-feedback" class="state-msg hidden" role="status"></p>
+
+          <h3 class="sub-heading">Your Recent Predictions</h3>
+          <p id="pred-mine-empty" class="state-msg hidden">No predictions submitted yet.</p>
+          <ul id="pred-mine-list" class="simple-list"></ul>
+        </div>
+      </section>
+
+      <!-- Leaderboard Panel -->
+      <section class="card" aria-labelledby="lb-heading">
+        <div class="card-head">
+          <h2 id="lb-heading">Leaderboard</h2>
+          <button type="button" id="lb-retry" class="btn btn-secondary btn-sm hidden">Retry</button>
+        </div>
+        <p id="lb-loading" class="state-msg">Loading leaderboard...</p>
+        <p id="lb-empty" class="state-msg hidden">No predictions yet</p>
+        <p id="lb-error" class="state-msg msg-error hidden">Failed to load leaderboard.</p>
+        <ol id="lb-list" class="lb-list" aria-live="polite"></ol>
+      </section>
+    </div>
+
+    <div class="grid-two">
+      <!-- Ask the Match Panel -->
+      <section class="card" aria-labelledby="ask-heading">
+        <h2 id="ask-heading">Ask the Match</h2>
+        <form id="ask-form" class="stack" novalidate>
+          <div class="field">
+            <label for="ask-input">Ask a question about this match</label>
+            <input id="ask-input" type="text" maxlength="300" placeholder="e.g. Who is the top scorer?" required />
+          </div>
+          <button type="submit" id="ask-submit" class="btn btn-primary">Ask</button>
+        </form>
+        <p id="ask-loading" class="state-msg hidden">Checking match stats...</p>
+        <p id="ask-error" class="state-msg msg-error hidden" role="alert"></p>
+        <p id="ask-answer" class="answer-box hidden"></p>
+      </section>
+
+      <!-- Fan Chat Panel -->
+      <section class="card" aria-labelledby="chat-heading">
+        <div class="card-head">
+          <h2 id="chat-heading">Fan Chat</h2>
+          <button type="button" id="chat-retry" class="btn btn-secondary btn-sm hidden">Retry</button>
+        </div>
+        <p id="chat-loading" class="state-msg">Loading chat...</p>
+        <p id="chat-error" class="state-msg msg-error hidden">Could not load chat.</p>
+        <p id="chat-empty" class="state-msg hidden">No messages yet. Start the cheer!</p>
+        <ul id="chat-list" class="chat-list" aria-live="polite"></ul>
+
+        <p id="chat-login-prompt" class="state-msg">Log in above to join the fan chat.</p>
+        <form id="chat-form" class="stack hidden" novalidate>
+          <div class="field">
+            <label for="chat-input">Message</label>
+            <div class="chat-input-row">
+              <input id="chat-input" type="text" maxlength="300" placeholder="Say something nice..." required />
+              <button type="submit" id="chat-submit" class="btn btn-primary">Send</button>
+            </div>
+            <span id="chat-counter" class="muted">0/300</span>
+          </div>
+          <p id="chat-feedback" class="msg-error hidden" role="alert"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Built for India AI Open ·
+      <a href="https://github.com/pawarsajjan03/krikbuzz-live" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+    </p>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
