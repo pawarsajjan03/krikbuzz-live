@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seed-admin.js",
+    "seed:judges": "node scripts/seed-judges.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
