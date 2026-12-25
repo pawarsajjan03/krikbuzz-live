@@ -13,6 +13,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-only';
 describe('Scoreboard pure function', () => {
   it('returns zeroed scoreboard for empty balls', () => {
     assert.deepEqual(computeScoreboard([]), {
+      cycle: 1,
       innings: 1,
       runs: 0,
       wickets: 0,
@@ -32,6 +33,7 @@ describe('Scoreboard pure function', () => {
     ];
     // Total runs = 4 + 1 + 2 + 0 + 6 = 13; legal balls = 3 => 0.3 overs (0.5 decimal) => RR = 26
     assert.deepEqual(computeScoreboard(balls), {
+      cycle: 1,
       innings: 1,
       runs: 13,
       wickets: 1,
@@ -48,6 +50,7 @@ describe('Scoreboard pure function', () => {
       { innings: 1, runs: 2, extras: 0, is_legal: true, is_wicket: false },
     ];
     assert.deepEqual(computeScoreboard(balls), {
+      cycle: 1,
       innings: 1,
       runs: 2,
       wickets: 0,

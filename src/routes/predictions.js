@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getPool } from '../db/pool.js';
 import { requireAuth } from '../middleware/auth.js';
+import { getCurrentState } from '../services/matchState.js';
 import {
   getLeaderboard,
   getNextPredictableOver,
@@ -46,17 +47,8 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const currentCycle = matchRes.rows[0].current_cycle ?? 1;
-
-    const ballsRes = await client.query(
-      `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
-       FROM balls
-       WHERE match_id = $1 AND cycle = $2
-       ORDER BY seq ASC`,
-      [matchId, currentCycle]
-    );
-
-    const nextTarget = getNextPredictableOver(currentCycle, ballsRes.rows);
+    const state = await getCurrentState(matchId, client);
+    const nextTarget = getNextPredictableOver(state.cycle, state.balls);
 
     if (innings !== nextTarget.innings || over !== nextTarget.over) {
       await client.query('ROLLBACK');
@@ -91,26 +83,12 @@ router.get('/:id/predictions/next', requireAuth, async (req, res) => {
   const matchId = req.params.id;
 
   try {
-    const matchRes = await getPool().query(
-      `SELECT id, current_cycle
-       FROM matches
-       WHERE id = $1`,
-      [matchId]
-    );
-    if (matchRes.rowCount === 0) {
+    const state = await getCurrentState(matchId);
+    if (!state) {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const currentCycle = matchRes.rows[0].current_cycle ?? 1;
-    const ballsRes = await getPool().query(
-      `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
-       FROM balls
-       WHERE match_id = $1 AND cycle = $2
-       ORDER BY seq ASC`,
-      [matchId, currentCycle]
-    );
-
-    const nextTarget = getNextPredictableOver(currentCycle, ballsRes.rows);
+    const nextTarget = getNextPredictableOver(state.cycle, state.balls);
     const existingRes = await getPool().query(
       `SELECT id, bucket, innings, over, cycle
        FROM predictions

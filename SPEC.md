@@ -68,6 +68,7 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "type": "ball",
       "seq": 12,
       "matchId": "demo",
+      "cycle": 1,
       "innings": 1,
       "over": 2,
       "ball": 1,
@@ -75,6 +76,21 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "isWicket": false,
       "isLegal": true,
       "commentary": "..."
+    }
+    ```
+  - Server-authoritative scoreboard updates are broadcast after each ball as:
+    ```json
+    {
+      "type": "score",
+      "matchId": "demo",
+      "cycle": 1,
+      "innings": 1,
+      "over": 2,
+      "runs": 24,
+      "wickets": 1,
+      "overs": "2.1",
+      "runRate": 11.08,
+      "legalBalls": 13
     }
     ```
 

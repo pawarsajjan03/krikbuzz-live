@@ -30,6 +30,7 @@ export function computeScoreboard(balls) {
   const activeBalls = getCurrentInningsBalls(balls);
   if (activeBalls.length === 0) {
     return {
+      cycle: 1,
       innings: 1,
       runs: 0,
       wickets: 0,
@@ -59,6 +60,7 @@ export function computeScoreboard(balls) {
   const runRate = oversDecimal > 0 ? Number((runs / oversDecimal).toFixed(2)) : 0;
 
   return {
+    cycle: activeBalls[0].cycle ?? 1,
     innings: activeBalls[0].innings,
     runs,
     wickets,

@@ -110,7 +110,24 @@ export function attachWebSocketHub(httpServer) {
     }
   };
 
+  const onScore = (score) => {
+    const clients = clientsByMatch.get(score.matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = JSON.stringify({ type: 'score', ...score });
+    for (const client of clients) {
+      if (
+        !client.replaying &&
+        client.ws.readyState === WebSocket.OPEN &&
+        client.ws.bufferedAmount <= MAX_BUFFERED_BYTES
+      ) {
+        client.ws.send(payload);
+      }
+    }
+  };
+
   matchEvents.on('ball', onBall);
+  matchEvents.on('score', onScore);
   matchEvents.on('leaderboard', onLeaderboard);
   matchEvents.on('chat', onChat);
   matchEvents.on('commentary', onCommentary);
@@ -221,6 +238,7 @@ export function attachWebSocketHub(httpServer) {
     close() {
       clearInterval(heartbeat);
       matchEvents.off('ball', onBall);
+      matchEvents.off('score', onScore);
       matchEvents.off('leaderboard', onLeaderboard);
       matchEvents.off('chat', onChat);
       matchEvents.off('commentary', onCommentary);

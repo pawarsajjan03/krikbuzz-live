@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getPool } from '../db/pool.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
-import { computeScoreboard } from '../services/scoreboard.js';
+import { getCurrentState } from '../services/matchState.js';
 import { formatBall, generateNextBall } from '../services/simulator.js';
 
 const router = Router();
@@ -9,28 +9,22 @@ const router = Router();
 router.get('/', async (_req, res) => {
   try {
     const matchesRes = await getPool().query(
-      `SELECT id, title, status, current_innings, current_over
+      `SELECT id
        FROM matches
        ORDER BY created_at ASC`
     );
 
     const matches = await Promise.all(
-      matchesRes.rows.map(async (match) => {
-        const ballsRes = await getPool().query(
-          `SELECT seq, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
-           FROM balls
-           WHERE match_id = $1
-           ORDER BY seq ASC`,
-          [match.id]
-        );
-
+      matchesRes.rows.map(async (row) => {
+        const state = await getCurrentState(row.id);
         return {
-          id: match.id,
-          title: match.title,
-          status: match.status,
-          currentInnings: match.current_innings,
-          currentOver: match.current_over,
-          score: computeScoreboard(ballsRes.rows),
+          id: state.match.id,
+          title: state.match.title,
+          status: state.match.status,
+          currentCycle: state.cycle,
+          currentInnings: state.innings,
+          currentOver: state.over,
+          score: state.score,
         };
       })
     );

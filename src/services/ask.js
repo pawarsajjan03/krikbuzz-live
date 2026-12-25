@@ -1,5 +1,6 @@
 import { getPool } from '../db/pool.js';
 import { callLlmJson } from './llm.js';
+import { getCurrentState } from './matchState.js';
 import { computeScoreboard } from './scoreboard.js';
 
 export const ASK_REFUSAL = "I can't answer that from the match data.";
@@ -19,33 +20,30 @@ function detectRequestedInnings(question, defaultInnings) {
  * Build a grounded facts object from stored database balls for a match.
  */
 export async function buildMatchFacts(matchId, question = '') {
-  const matchRes = await getPool().query(
-    `SELECT id, title, status, current_cycle, current_innings, current_over
-     FROM matches
-     WHERE id = $1`,
-    [matchId]
-  );
-  if (matchRes.rowCount === 0) {
+  const state = await getCurrentState(matchId);
+  if (!state) {
     return null;
   }
 
-  const match = matchRes.rows[0];
-  const cycle = match.current_cycle ?? 1;
-  const { innings, explicit } = detectRequestedInnings(
-    question,
-    match.current_innings ?? 1
-  );
+  const match = state.match;
+  const cycle = state.cycle;
+  const { innings, explicit } = detectRequestedInnings(question, state.innings);
 
-  const ballsRes = await getPool().query(
-    `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket
-     FROM balls
-     WHERE match_id = $1 AND cycle = $2 AND innings = $3
-     ORDER BY seq ASC`,
-    [matchId, cycle, innings]
-  );
+  let balls = state.balls;
+  let score = state.score;
 
-  const balls = ballsRes.rows;
-  const score = computeScoreboard(balls);
+  if (explicit && innings !== state.innings) {
+    const ballsRes = await getPool().query(
+      `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket
+       FROM balls
+       WHERE match_id = $1 AND cycle = $2 AND innings = $3
+       ORDER BY seq ASC`,
+      [matchId, cycle, innings]
+    );
+    balls = ballsRes.rows;
+    score = computeScoreboard(balls);
+  }
+
   const scopeLabel = explicit
     ? `In innings ${innings} of the current cycle`
     : `In the current innings (innings ${innings}, cycle ${cycle})`;

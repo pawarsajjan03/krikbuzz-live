@@ -8,6 +8,7 @@
     token: null,
     user: null,
     balls: [],
+    score: null,
     seenSeqs: new Set(),
     lastSeq: 0,
     reconnectAttempt: 0,
@@ -91,17 +92,6 @@
     $('auth-error').classList.add('hidden');
   }
 
-  function getActiveInningsBalls() {
-    if (state.balls.length === 0) return [];
-    const latest = state.balls[state.balls.length - 1];
-    const active = [];
-    for (let i = state.balls.length - 1; i >= 0; i -= 1) {
-      if (state.balls[i].innings !== latest.innings) break;
-      active.push(state.balls[i]);
-    }
-    return active.reverse();
-  }
-
   function formatChipLabel(ball) {
     if (ball.isWicket) return 'W';
     if (!ball.isLegal) return ball.runs === 0 ? 'Wd' : `Nb+${ball.runs}`;
@@ -109,37 +99,78 @@
     return String(ball.runs);
   }
 
-  function renderScoreboard() {
-    const active = getActiveInningsBalls();
-    let runs = 0;
-    let wickets = 0;
-    let legalBalls = 0;
-
-    for (const b of active) {
-      runs += Number(b.runs || 0) + Number(b.extras || 0);
-      if (b.isWicket) wickets += 1;
-      if (b.isLegal) legalBalls += 1;
-    }
-
-    const oversNum = Math.floor(legalBalls / 6);
-    const ballInOver = legalBalls % 6;
-    const rr = legalBalls > 0 ? (runs / (legalBalls / 6)).toFixed(2) : '0.00';
-
-    $('match-scope').textContent = `Innings ${active[0]?.innings || 1}`;
-    $('score-runs-wkts').textContent = `${runs}/${wickets}`;
-    $('score-overs').textContent = `${oversNum}.${ballInOver} ov`;
-    $('score-rr').textContent = rr;
-
-    const currentOver = active.length > 0 ? active[active.length - 1].over : 0;
-    const overBalls = active.filter((b) => b.over === currentOver);
+  function renderOverChips() {
     const chipsContainer = $('over-chips');
     chipsContainer.textContent = '';
+    if (!state.score) return;
+
+    const { cycle, innings, over } = state.score;
+    const overBalls = state.balls.filter(
+      (b) => (b.cycle ?? 1) === cycle && b.innings === innings && b.over === over
+    );
 
     for (const b of overBalls) {
       let cls = 'chip';
       if (b.isWicket) cls += ' chip-wicket';
       else if (b.isLegal && (b.runs === 4 || b.runs === 6)) cls += ' chip-boundary';
       chipsContainer.appendChild(el('span', cls, formatChipLabel(b)));
+    }
+  }
+
+  function renderScoreboard() {
+    const s = state.score;
+    if (!s) return;
+
+    $('match-scope').textContent = `Innings ${s.innings} • Cycle ${s.cycle ?? 1}`;
+    $('score-runs-wkts').textContent = `${s.runs}/${s.wickets}`;
+    $('score-overs').textContent = `${s.overs} ov`;
+    $('score-rr').textContent = Number(s.runRate || 0).toFixed(2);
+    renderOverChips();
+  }
+
+  function applyServerScore(nextScore) {
+    if (!nextScore) return;
+    const prev = state.score;
+    const changedPeriod =
+      prev &&
+      (prev.cycle !== nextScore.cycle ||
+        prev.innings !== nextScore.innings ||
+        prev.over !== nextScore.over);
+
+    state.score = {
+      cycle: nextScore.cycle ?? 1,
+      innings: nextScore.innings ?? 1,
+      over: nextScore.over ?? 0,
+      runs: nextScore.runs ?? 0,
+      wickets: nextScore.wickets ?? 0,
+      overs: nextScore.overs ?? '0.0',
+      runRate: nextScore.runRate ?? 0,
+      legalBalls: nextScore.legalBalls ?? 0,
+    };
+
+    renderScoreboard();
+
+    if (state.token && changedPeriod) {
+      loadPredictionState();
+    }
+  }
+
+  async function fetchServerScore() {
+    try {
+      const res = await fetch('/api/matches');
+      if (!res.ok) return;
+      const data = await res.json();
+      const match = (data.matches || []).find((m) => m.id === MATCH_ID);
+      if (match && match.score) {
+        applyServerScore({
+          ...match.score,
+          cycle: match.currentCycle ?? match.score.cycle ?? 1,
+          innings: match.currentInnings ?? match.score.innings ?? 1,
+          over: match.currentOver ?? match.score.over ?? 0,
+        });
+      }
+    } catch {
+      // Non-fatal; WS score events will update
     }
   }
 
@@ -167,7 +198,7 @@
     state.seenSeqs.add(ball.seq);
     if (ball.seq > state.lastSeq) state.lastSeq = ball.seq;
 
-    const prevOver = state.balls.length > 0 ? state.balls[state.balls.length - 1].over : null;
+    const prevBall = state.balls.length > 0 ? state.balls[state.balls.length - 1] : null;
     state.balls.push(ball);
     if (state.balls.length > MAX_DOM_BALLS) {
       state.balls.shift();
@@ -180,14 +211,20 @@
       feed.removeChild(feed.lastElementChild);
     }
 
-    renderScoreboard();
+    renderOverChips();
 
     if (announce) {
       $('latest-ball-live').textContent =
         `Over ${ball.over}.${ball.ball}, ${ball.bowler} to ${ball.batsman}, ${ball.runs + ball.extras} runs${ball.isWicket ? ', wicket' : ''}.`;
     }
 
-    if (state.token && prevOver !== null && ball.over !== prevOver) {
+    if (
+      state.token &&
+      prevBall &&
+      (ball.cycle !== prevBall.cycle ||
+        ball.innings !== prevBall.innings ||
+        ball.over !== prevBall.over)
+    ) {
       loadPredictionState();
     }
   }
@@ -197,21 +234,39 @@
     $('match-error').classList.add('hidden');
 
     try {
-      const res = await fetch(`/api/matches/${MATCH_ID}/balls?last=100`);
-      if (!res.ok) throw new Error('Failed');
-      const data = await res.json();
+      const [matchesRes, ballsRes] = await Promise.all([
+        fetch('/api/matches'),
+        fetch(`/api/matches/${MATCH_ID}/balls?last=100`),
+      ]);
+      if (!matchesRes.ok || !ballsRes.ok) throw new Error('Failed');
+
+      const [matchesData, ballsData] = await Promise.all([
+        matchesRes.json(),
+        ballsRes.json(),
+      ]);
+
+      const match = (matchesData.matches || []).find((m) => m.id === MATCH_ID);
+      if (match && match.score) {
+        applyServerScore({
+          ...match.score,
+          cycle: match.currentCycle ?? match.score.cycle ?? 1,
+          innings: match.currentInnings ?? match.score.innings ?? 1,
+          over: match.currentOver ?? match.score.over ?? 0,
+        });
+      }
 
       $('match-loading').classList.add('hidden');
       $('scoreboard-box').classList.remove('hidden');
 
-      if (data.balls.length === 0) {
+      if (ballsData.balls.length === 0) {
         $('balls-empty').classList.remove('hidden');
       } else {
-        for (const ball of data.balls) {
+        for (const ball of ballsData.balls) {
           appendBallIncremental(ball, false);
         }
       }
 
+      renderScoreboard();
       connectWebSocket();
     } catch {
       $('match-loading').classList.add('hidden');
@@ -232,6 +287,7 @@
     ws.addEventListener('open', () => {
       state.reconnectAttempt = 0;
       setStatus('Live', 'status-live');
+      fetchServerScore();
     });
 
     ws.addEventListener('message', (event) => {
@@ -244,6 +300,8 @@
 
       if (msg.type === 'ball') {
         appendBallIncremental(msg, true);
+      } else if (msg.type === 'score') {
+        applyServerScore(msg);
       } else if (msg.type === 'commentary') {
         const node = document.querySelector(`#ball-feed [data-seq="${msg.seq}"] .ball-commentary`);
         if (node) node.textContent = msg.text;

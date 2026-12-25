@@ -45,6 +45,7 @@ export function formatBall(row) {
   return {
     seq: row.seq,
     matchId: row.match_id,
+    cycle: row.cycle ?? 1,
     innings: row.innings,
     over: row.over,
     ball: row.ball_in_over,
@@ -184,6 +185,17 @@ export async function generateNextBall(matchId) {
 
   const ball = formatBall(savedRow);
   matchEvents.emit('ball', ball);
+  matchEvents.emit('score', {
+    matchId,
+    cycle: savedRow.cycle ?? 1,
+    innings: scoreAfter.innings,
+    over: savedRow.over,
+    runs: scoreAfter.runs,
+    wickets: scoreAfter.wickets,
+    overs: scoreAfter.overs,
+    runRate: scoreAfter.runRate,
+    legalBalls: scoreAfter.legalBalls,
+  });
 
   generateAndSaveCommentary(ball, scoreAfter).catch((err) =>
     console.error('Commentary generation failed:', err.message)
