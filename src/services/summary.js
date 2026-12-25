@@ -117,12 +117,16 @@ export async function computeInningsSummaryFacts(matchId, cycle, innings) {
   };
 }
 
+function plural(count, singular, pluralForm = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
 /**
  * Deterministic fallback returning exactly 3 grounded highlights from facts.
  */
 export function buildTemplateHighlights(facts) {
   return [
-    `Finished at ${facts.runs}/${facts.wickets} in ${facts.overs} overs (RR ${facts.runRate}) with ${facts.fours} four(s) and ${facts.sixes} six(es).`,
+    `Finished at ${facts.runs}/${facts.wickets} in ${facts.overs} overs (RR ${facts.runRate}) with ${plural(facts.fours, 'four')} and ${plural(facts.sixes, 'six', 'sixes')}.`,
     `Top scorer: ${facts.topScorer.name} made ${facts.topScorer.runs} off ${facts.topScorer.balls} balls; best partnership was ${facts.biggestPartnership} runs.`,
     `Best bowler: ${facts.bestBowler.name} took ${facts.bestBowler.wickets}/${facts.bestBowler.runsConceded}; top over was Over ${facts.highestOver.humanOver} (${facts.highestOver.runs} runs).`,
   ];

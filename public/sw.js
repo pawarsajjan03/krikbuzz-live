@@ -1,4 +1,7 @@
-const CACHE_VERSION = 'krikbuzz-shell-v1';
+const swUrl = new URL(self.location.href);
+const VERSION = swUrl.searchParams.get('v') || 'v2';
+const CACHE_NAME = `krikbuzz-shell-${VERSION}`;
+
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -8,9 +11,11 @@ const SHELL_ASSETS = [
   '/icon.svg',
 ];
 
+const NETWORK_FIRST_PATHS = new Set(['/', '/index.html', '/styles.css', '/app.js']);
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(SHELL_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
   );
   self.skipWaiting();
 });
@@ -20,7 +25,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_VERSION)
+          .filter((key) => key !== CACHE_NAME)
           .map((oldKey) => caches.delete(oldKey))
       )
     )
@@ -35,32 +40,37 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache /api or /ws requests
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) {
+  // Never cache /api, /ws, or /version.json requests
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/ws') ||
+    url.pathname === '/version.json'
+  ) {
     return;
   }
 
-  // Network-first for HTML navigations so deploys never serve stale UI
   const isHtml =
     req.mode === 'navigate' ||
     (req.headers.get('accept') || '').includes('text/html');
 
-  if (isHtml) {
+  // Network-first for HTML, styles.css, and app.js so deploys never serve mismatched assets
+  if (isHtml || NETWORK_FIRST_PATHS.has(url.pathname)) {
+    const cacheKey = isHtml ? '/index.html' : url.pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put('/index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
           }
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match(cacheKey))
     );
     return;
   }
 
-  // Cache-first for static shell assets
+  // Cache-first for static icons/manifest
   event.respondWith(
     caches.match(req).then(
       (cached) =>
@@ -68,7 +78,7 @@ self.addEventListener('fetch', (event) => {
         fetch(req).then((res) => {
           if (res.ok && SHELL_ASSETS.includes(url.pathname)) {
             const copy = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return res;
         })

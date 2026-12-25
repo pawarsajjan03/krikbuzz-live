@@ -328,12 +328,33 @@
     }
   }
 
-  function registerServiceWorker() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
+  async function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadedForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloadedForSw) return;
+      reloadedForSw = true;
+      window.location.reload();
+    });
+
+    let version = 'v2';
+    try {
+      const res = await fetch('/version.json', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.version) version = String(data.version);
+      }
+    } catch {
+      // Use fallback version
+    }
+
+    navigator.serviceWorker
+      .register(`/sw.js?v=${encodeURIComponent(version)}`)
+      .catch(() => {
         // Non-fatal
       });
-    }
   }
 
   async function fetchServerScore() {
@@ -373,7 +394,10 @@
   }
 
   function renderTopPerformers(data) {
+    clearTimeout(state.perfTimer);
+    state.perfTimer = null;
     $('perf-loading').classList.add('hidden');
+    $('perf-error').classList.add('hidden');
     if (!data || (!data.batting?.length && !data.bowling?.length)) {
       $('perf-grid').classList.add('hidden');
       $('perf-empty').classList.remove('hidden');
@@ -493,6 +517,17 @@
       $('sc-loading').classList.remove('hidden');
       $('sc-error').classList.add('hidden');
     }
+
+    if (!$('perf-loading').classList.contains('hidden') && !state.perfTimer) {
+      state.perfTimer = setTimeout(() => {
+        state.perfTimer = null;
+        if (!$('perf-loading').classList.contains('hidden')) {
+          $('perf-loading').classList.add('hidden');
+          $('perf-error').classList.remove('hidden');
+        }
+      }, 5000);
+    }
+
     const qs = new URLSearchParams();
     if (innings) qs.set('innings', String(innings));
     if (cycle) qs.set('cycle', String(cycle));
@@ -508,9 +543,14 @@
       }
       renderScorecard(data);
     } catch {
+      clearTimeout(state.perfTimer);
+      state.perfTimer = null;
+      if (!$('perf-loading').classList.contains('hidden')) {
+        $('perf-loading').classList.add('hidden');
+        $('perf-error').classList.remove('hidden');
+      }
       if (!silent) {
         $('sc-loading').classList.add('hidden');
-        $('perf-loading').classList.add('hidden');
         $('sc-content').classList.add('hidden');
         $('sc-error').classList.remove('hidden');
       }
@@ -1254,6 +1294,11 @@
 
   $('match-retry').addEventListener('click', loadInitialMatch);
   $('sc-retry').addEventListener('click', () => loadScorecard({ innings: state.scInnings }));
+  $('perf-retry').addEventListener('click', () => {
+    $('perf-error').classList.add('hidden');
+    $('perf-loading').classList.remove('hidden');
+    loadScorecard({ innings: state.score?.innings ?? 1 });
+  });
   $('lb-retry').addEventListener('click', loadLeaderboard);
   $('chat-retry').addEventListener('click', loadChat);
 

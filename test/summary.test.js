@@ -147,4 +147,21 @@ describe('AI innings summary (G2)', () => {
     const missing = await fetch(`${baseUrl}/api/matches/does-not-exist/summaries`);
     assert.equal(missing.status, 404);
   });
+
+  it('uses singular and plural wording for fours and sixes (0, 1, many)', () => {
+    const base = {
+      runs: 100,
+      wickets: 2,
+      overs: '10.0',
+      runRate: 10,
+      topScorer: { name: 'Virat', runs: 50, balls: 30 },
+      bestBowler: { name: 'Starc', wickets: 2, runsConceded: 20 },
+      highestOver: { humanOver: 5, runs: 18 },
+      biggestPartnership: 60,
+    };
+
+    assert.match(buildTemplateHighlights({ ...base, fours: 0, sixes: 0 })[0], /0 fours and 0 sixes/);
+    assert.match(buildTemplateHighlights({ ...base, fours: 1, sixes: 1 })[0], /1 four and 1 six\./);
+    assert.match(buildTemplateHighlights({ ...base, fours: 19, sixes: 4 })[0], /19 fours and 4 sixes/);
+  });
 });

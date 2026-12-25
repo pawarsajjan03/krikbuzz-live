@@ -11,6 +11,7 @@ import predictionRoutes from './routes/predictions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '../public');
+const APP_VERSION = process.env.RENDER_GIT_COMMIT || process.env.APP_VERSION || String(Date.now());
 
 const CSP_HEADER = [
   "default-src 'self'",
@@ -58,6 +59,11 @@ export function createApp(options = {}) {
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
+  });
+
+  app.get('/version.json', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ version: APP_VERSION });
   });
 
   app.use('/api/auth', createAuthRouter(options));

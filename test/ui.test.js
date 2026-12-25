@@ -52,6 +52,15 @@ describe('Web UI static serving and core endpoints', () => {
     assert.deepEqual(await res.json(), { status: 'ok' });
   });
 
+  it('GET /version.json returns version string with no-store', async () => {
+    const res = await fetch(`${baseUrl}/version.json`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('cache-control') || '', /no-store/);
+    const data = await res.json();
+    assert.equal(typeof data.version, 'string');
+    assert.ok(data.version.length > 0);
+  });
+
   it('/ws accepts WebSocket connections on demo match', async () => {
     const firstMsg = await new Promise((resolve, reject) => {
       const ws = new WebSocket(`${wsBaseUrl}/ws?matchId=demo&since=9999999`);
