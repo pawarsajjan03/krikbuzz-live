@@ -145,3 +145,35 @@ export async function scoreCompletedOver(matchId, cycle, innings, over) {
 
   return updatedCount;
 }
+
+/**
+ * Find any complete overs (>= 6 legal balls) that still have unscored predictions
+ * and score them idempotently. Safe to run on server startup or multiple times.
+ */
+export async function scoreMissedOvers() {
+  const res = await getPool().query(
+    `SELECT DISTINCT p.match_id, p.cycle, p.innings, p.over
+     FROM predictions p
+     WHERE p.points_awarded IS NULL
+       AND (
+         SELECT COUNT(*)
+         FROM balls b
+         WHERE b.match_id = p.match_id
+           AND b.cycle = p.cycle
+           AND b.innings = p.innings
+           AND b.over = p.over
+           AND b.is_legal = true
+       ) >= 6`
+  );
+
+  let totalScored = 0;
+  for (const row of res.rows) {
+    totalScored += await scoreCompletedOver(
+      row.match_id,
+      row.cycle,
+      row.innings,
+      row.over
+    );
+  }
+  return totalScored;
+}

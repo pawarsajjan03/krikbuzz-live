@@ -16,10 +16,12 @@ CREATE TABLE IF NOT EXISTS matches (
   current_cycle INT NOT NULL DEFAULT 1,
   current_innings INT NOT NULL DEFAULT 1,
   current_over INT NOT NULL DEFAULT 0,
+  last_seq INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS current_cycle INT NOT NULL DEFAULT 1;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS last_seq INT NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS balls (
   id BIGSERIAL PRIMARY KEY,
@@ -70,3 +72,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_match_created
   ON chat_messages (match_id, created_at DESC);
+
+UPDATE matches m
+SET last_seq = COALESCE((SELECT MAX(seq) FROM balls b WHERE b.match_id = m.id), 0)
+WHERE m.last_seq = 0
+  AND EXISTS (SELECT 1 FROM balls b WHERE b.match_id = m.id);

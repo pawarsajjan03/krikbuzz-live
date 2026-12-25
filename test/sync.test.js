@@ -78,6 +78,7 @@ describe('Live scoreboard, predictions, and ask sync', () => {
        VALUES ${values.join(', ')}`,
       params
     );
+    await pool.query('UPDATE matches SET last_seq = 10 WHERE id = $1', [matchId]);
 
     const ws = new WebSocket(`${wsBaseUrl}/ws?matchId=${matchId}&since=10`);
     const wsMessages = [];
@@ -139,6 +140,7 @@ describe('Live scoreboard, predictions, and ask sync', () => {
        VALUES ${values.join(', ')}`,
       [matchId]
     );
+    await pool.query('UPDATE matches SET last_seq = $2 WHERE id = $1', [matchId, seq]);
 
     // Next simulated ball starts cycle 2, innings 1, over 0
     const firstCycle2Ball = await generateNextBall(matchId);

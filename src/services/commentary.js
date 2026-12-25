@@ -76,8 +76,67 @@ export function canUseCommentaryLlm(ball, now = Date.now(), timestamps = comment
   return true;
 }
 
+const WORD_NUMBERS = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  fifty: 50,
+  hundred: 100,
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+  eleventh: 11,
+  twelfth: 12,
+  thirteenth: 13,
+  fourteenth: 14,
+  fifteenth: 15,
+  sixteenth: 16,
+  seventeenth: 17,
+  eighteenth: 18,
+  nineteenth: 19,
+  twentieth: 20,
+};
+
+const WORD_NUMBER_REGEX = new RegExp(
+  `\\b(${Object.keys(WORD_NUMBERS).join('|')})\\b`,
+  'gi'
+);
+
+function parseWordOrDigits(token) {
+  const lower = token.toLowerCase();
+  if (WORD_NUMBERS[lower] !== undefined) return WORD_NUMBERS[lower];
+  const stripped = lower.replace(/(?:st|nd|rd|th)$/, '');
+  const num = Number(stripped);
+  return Number.isFinite(num) ? num : null;
+}
+
 /**
- * Validate LLM commentary: <= 20 words, only allowed numbers and ball players.
+ * Validate LLM commentary: <= 20 words, only allowed numbers/number-words,
+ * accurate over references (must equal over + 1), and ball players only.
  */
 export function isCommentaryValid(text, ball, score) {
   if (typeof text !== 'string') return false;
@@ -87,12 +146,34 @@ export function isCommentaryValid(text, ball, score) {
   const words = trimmed.split(/\s+/);
   if (words.length > 20) return false;
 
+  const humanOver = Number(ball.over) + 1;
+
+  // Check "<ordinal/digits> over" (e.g. "eighteenth over", "18th over")
+  const preOverRegex = /\b([a-z]+|\d+(?:st|nd|rd|th))\s+over\b/gi;
+  let preMatch;
+  while ((preMatch = preOverRegex.exec(trimmed)) !== null) {
+    const val = parseWordOrDigits(preMatch[1]);
+    if (val !== null && val !== humanOver) {
+      return false;
+    }
+  }
+
+  // Check "over <number/word>" (e.g. "over 18", "over eighteen")
+  const postOverRegex = /\bover\s+([a-z]+|\d+(?:st|nd|rd|th)?)\b/gi;
+  let postMatch;
+  while ((postMatch = postOverRegex.exec(trimmed)) !== null) {
+    const val = parseWordOrDigits(postMatch[1]);
+    if (val !== null && val !== humanOver) {
+      return false;
+    }
+  }
+
   const allowedNumbers = new Set([
     String(ball.runs),
     String(ball.extras),
     String(Number(ball.runs || 0) + Number(ball.extras || 0)),
     String(ball.over),
-    String(ball.over + 1),
+    String(humanOver),
     String(ball.ball),
     String(ball.seq),
     String(score.runs),
@@ -103,6 +184,14 @@ export function isCommentaryValid(text, ball, score) {
   const foundNumbers = trimmed.match(/\d+(?:\.\d+)?/g) || [];
   for (const num of foundNumbers) {
     if (!allowedNumbers.has(num)) {
+      return false;
+    }
+  }
+
+  const foundWords = trimmed.match(WORD_NUMBER_REGEX) || [];
+  for (const word of foundWords) {
+    const numericVal = String(WORD_NUMBERS[word.toLowerCase()]);
+    if (!allowedNumbers.has(numericVal)) {
       return false;
     }
   }

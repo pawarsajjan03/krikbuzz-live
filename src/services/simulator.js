@@ -74,7 +74,7 @@ export async function generateNextBall(matchId) {
     await client.query('BEGIN');
 
     const matchRes = await client.query(
-      `SELECT id, current_cycle, current_innings, current_over
+      `SELECT id, current_cycle, current_innings, current_over, last_seq
        FROM matches
        WHERE id = $1
        FOR UPDATE`,
@@ -86,15 +86,20 @@ export async function generateNextBall(matchId) {
       return null;
     }
 
-    let cycle = matchRes.rows[0].current_cycle ?? 1;
+    const match = matchRes.rows[0];
+    const nextSeq = (match.last_seq ?? 0) + 1;
 
-    const maxSeqRes = await client.query(
-      `SELECT COALESCE(MAX(seq), 0)::int AS max_seq
+    // Continue from the newest saved ball so restarts never accidentally start a new cycle
+    const latestRes = await client.query(
+      `SELECT cycle, innings
        FROM balls
-       WHERE match_id = $1`,
+       WHERE match_id = $1
+       ORDER BY seq DESC
+       LIMIT 1`,
       [matchId]
     );
-    const nextSeq = maxSeqRes.rows[0].max_seq + 1;
+
+    let cycle = latestRes.rowCount > 0 ? (latestRes.rows[0].cycle ?? 1) : (match.current_cycle ?? 1);
 
     const ballsRes = await client.query(
       `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
@@ -170,9 +175,9 @@ export async function generateNextBall(matchId) {
 
     await client.query(
       `UPDATE matches
-       SET current_cycle = $2, current_innings = $3, current_over = $4
+       SET current_cycle = $2, current_innings = $3, current_over = $4, last_seq = $5
        WHERE id = $1`,
-      [matchId, cycle, innings, over]
+      [matchId, cycle, innings, over, nextSeq]
     );
 
     await client.query('COMMIT');
@@ -244,4 +249,11 @@ export function stopSimulator() {
     clearInterval(simulatorTimer);
     simulatorTimer = null;
   }
+}
+
+/**
+ * Return the number of active simulator loops in this process (must be 0 or 1).
+ */
+export function getSimulatorCount() {
+  return simulatorTimer ? 1 : 0;
 }
