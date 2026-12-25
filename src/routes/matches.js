@@ -3,6 +3,7 @@ import { getPool } from '../db/pool.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getCurrentState } from '../services/matchState.js';
 import { formatBall, generateNextBall } from '../services/simulator.js';
+import { getLatestSummaries } from '../services/summary.js';
 
 const router = Router();
 
@@ -89,6 +90,35 @@ router.get('/:id/balls', async (req, res) => {
     });
   } catch {
     return res.status(500).json({ error: 'Failed to load balls' });
+  }
+});
+
+router.get('/:id/summaries', async (req, res) => {
+  const matchId = req.params.id;
+  const rawLimit = req.query.limit;
+  let limit = 3;
+
+  if (rawLimit !== undefined) {
+    const parsed = Number(rawLimit);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      return res.status(400).json({ error: 'Invalid limit parameter' });
+    }
+    limit = Math.min(parsed, 20);
+  }
+
+  try {
+    const matchRes = await getPool().query(
+      'SELECT id FROM matches WHERE id = $1',
+      [matchId]
+    );
+    if (matchRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const summaries = await getLatestSummaries(matchId, limit);
+    return res.status(200).json({ summaries });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load innings summaries' });
   }
 });
 

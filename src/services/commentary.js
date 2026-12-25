@@ -2,7 +2,7 @@ import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { callLlmJson } from './llm.js';
 
-const KNOWN_PLAYERS = [
+export const KNOWN_PLAYERS = [
   'Rohit',
   'Virat',
   'Surya',
@@ -76,7 +76,7 @@ export function canUseCommentaryLlm(ball, now = Date.now(), timestamps = comment
   return true;
 }
 
-const WORD_NUMBERS = {
+export const WORD_NUMBERS = {
   one: 1,
   two: 2,
   three: 3,

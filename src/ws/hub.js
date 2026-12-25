@@ -126,11 +126,28 @@ export function attachWebSocketHub(httpServer) {
     }
   };
 
+  const onSummary = ({ matchId, cycle, innings, highlights }) => {
+    const clients = clientsByMatch.get(matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = JSON.stringify({ type: 'summary', innings, cycle, highlights });
+    for (const client of clients) {
+      if (
+        !client.replaying &&
+        client.ws.readyState === WebSocket.OPEN &&
+        client.ws.bufferedAmount <= MAX_BUFFERED_BYTES
+      ) {
+        client.ws.send(payload);
+      }
+    }
+  };
+
   matchEvents.on('ball', onBall);
   matchEvents.on('score', onScore);
   matchEvents.on('leaderboard', onLeaderboard);
   matchEvents.on('chat', onChat);
   matchEvents.on('commentary', onCommentary);
+  matchEvents.on('summary', onSummary);
 
   const heartbeat = setInterval(() => {
     for (const clients of clientsByMatch.values()) {
@@ -242,6 +259,7 @@ export function attachWebSocketHub(httpServer) {
       matchEvents.off('leaderboard', onLeaderboard);
       matchEvents.off('chat', onChat);
       matchEvents.off('commentary', onCommentary);
+      matchEvents.off('summary', onSummary);
       return new Promise((resolve) => wss.close(resolve));
     },
   };

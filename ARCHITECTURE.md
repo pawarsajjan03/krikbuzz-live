@@ -70,6 +70,7 @@ Schema lives in [src/db/schema.sql](./src/db/schema.sql) and runs idempotently o
 - **`predictions`**: `id` (UUID PK), `user_id` (FK -> `users`), `match_id` (FK -> `matches`), `cycle`, `innings`, `over`, `bucket` (`'0-5'` | `'6-10'` | `'11+'`), `points_awarded` (nullable INT), `created_at`.
   - **`UNIQUE (user_id, match_id, cycle, innings, over)`**: enforces one prediction per fan per over across infinite demo loops (`cycle` increments after innings 2 finishes, while `seq` keeps climbing).
 - **`chat_messages`**: `id` (UUID PK), `match_id` (FK -> `matches`), `user_id` (FK -> `users`), `text`, `created_at`, indexed on `(match_id, created_at DESC)`.
+- **`innings_summaries`**: `id` (UUID PK), `match_id` (FK -> `matches`), `cycle`, `innings`, `text` (JSON string of 3 highlight lines), `created_at`, **`UNIQUE (match_id, cycle, innings)`** so each completed innings gets exactly one summary.
 
 **Single source of truth (`src/services/matchState.js`):** `getCurrentState(matchId)` always derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). `GET /api/matches`, predictions, and `/ask` all read from `getCurrentState()`, while live WebSocket `"score"` broadcasts emit the exact same `computeScoreboard()` calculation.
 
@@ -123,6 +124,11 @@ The UI loads initial context with `GET /api/matches/demo/balls?last=100` (never 
   - references `"<ordinal/num> over"` or `"over <num>"` that does not equal `ball.over + 1`,
   - mentions a roster player not involved in that ball.
 - On timeout, error, rate/concurrency cap, or guardrail rejection, the deterministic template (`buildTemplateCommentary`) is saved and broadcast as `{"type":"commentary","seq":N,"text":"..."}`.
+
+### Innings Summary (G2 — `src/services/summary.js`)
+- Triggered asynchronously in `simulator.js` when `wickets >= 10` or `legalBalls >= 120` (`MAX_LEGAL_BALLS`).
+- Computes facts from Postgres (`runs`, `wickets`, `overs`, `runRate`, `topScorer`, `bestBowler`, `fours`, `sixes`, `highestOver`, `biggestPartnership`).
+- Requests exactly 3 short JSON highlights from Gemini (`8000` ms timeout), validates numbers, word-numbers, and player names against `facts`, falls back to 3 deterministic template highlights on any failure, inserts with `ON CONFLICT (match_id, cycle, innings) DO NOTHING` (so it is generated and broadcast only once), and emits `{"type":"summary","innings":N,"cycle":C,"highlights":[...]}`.
 
 ### Ask the Match (M6b — `src/services/ask.js`)
 - Rate limited to 5 questions / 10s per user ID (or IP if anonymous). Works with or without login.

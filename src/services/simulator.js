@@ -3,6 +3,7 @@ import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
 import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
+import { generateAndSaveInningsSummary } from './summary.js';
 
 const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
 const BOWLERS = ['Starc', 'Cummins', 'Hazlewood', 'Zampa', 'Marsh'];
@@ -215,6 +216,12 @@ export async function generateNextBall(matchId) {
   if (overFinished) {
     scoreCompletedOver(matchId, savedRow.cycle, savedRow.innings, savedRow.over).catch(
       (err) => console.error('Over scoring failed:', err.message)
+    );
+  }
+
+  if (scoreAfter.wickets >= 10 || scoreAfter.legalBalls >= MAX_LEGAL_BALLS) {
+    generateAndSaveInningsSummary(matchId, savedRow.cycle, savedRow.innings).catch(
+      (err) => console.error('Innings summary failed:', err.message)
     );
   }
 

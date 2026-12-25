@@ -270,6 +270,32 @@
     }
   }
 
+  function renderSummary(summary) {
+    if (!summary || !Array.isArray(summary.highlights) || summary.highlights.length === 0) {
+      return;
+    }
+    $('summary-scope').textContent = `Innings ${summary.innings} · Cycle ${summary.cycle}`;
+    const list = $('summary-list');
+    list.textContent = '';
+    for (const h of summary.highlights.slice(0, 3)) {
+      list.appendChild(el('li', '', h));
+    }
+    $('summary-card').classList.remove('hidden');
+  }
+
+  async function loadLatestSummary() {
+    try {
+      const res = await fetch(`/api/matches/${MATCH_ID}/summaries?limit=1`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.summaries && data.summaries.length > 0) {
+        renderSummary(data.summaries[0]);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
   // Feed
   function createBallNode(ball, isNew) {
     let evCls = '';
@@ -415,6 +441,8 @@
         if (state.token) loadPredictionState();
       } else if (msg.type === 'chat') {
         appendChatMessage(msg);
+      } else if (msg.type === 'summary') {
+        renderSummary(msg);
       }
     });
 
@@ -806,6 +834,7 @@
   loadAuth();
   updateAuthUI();
   loadInitialMatch();
+  loadLatestSummary();
   loadLeaderboard();
   loadChat();
 })();

@@ -48,6 +48,8 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
     ```
 - `GET /api/matches/:id/balls?since=<seq>` (optional `&last=<N>`, max `200`)
   - Returns every ball strictly after `seq` in ascending `seq` order. If `last=<N>` is provided, returns only the most recent `N` balls (capped at `200`) in ascending `seq` order.
+- `GET /api/matches/:id/summaries?limit=3`
+  - Returns the latest innings summaries (`{ "summaries": [ { "cycle": 1, "innings": 1, "highlights": ["...", "...", "..."], "createdAt": "..." } ] }`, `404` for unknown match).
   - **Response (`200`)**:
     ```json
     { "balls": [ { "seq": 1, "innings": 1, "over": 0, "ball": 1, "runs": 0, "isLegal": true, "isWicket": false, "commentary": "..." } ] }
@@ -91,6 +93,15 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "overs": "2.1",
       "runRate": 11.08,
       "legalBalls": 13
+    }
+    ```
+  - When an innings ends, an AI innings summary with 3 grounded highlights is broadcast as:
+    ```json
+    {
+      "type": "summary",
+      "innings": 1,
+      "cycle": 1,
+      "highlights": ["...", "...", "..."]
     }
     ```
 

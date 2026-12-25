@@ -110,6 +110,7 @@ All authenticated routes expect `Authorization: Bearer <token>`.
 | `POST /api/auth/login` | Public | `{ email, password }` | `200 { token, user }` (`400` invalid, `401` wrong login) |
 | `GET /api/matches` | Public | — | `200 { matches: [{ id, title, status, currentCycle, currentInnings, currentOver, score }] }` |
 | `GET /api/matches/:id/balls` | Public | `?since=<seq>` (default `0`), optional `&last=<N>` (max `200`) | `200 { balls: [...] }` in ascending `seq` order (`404` unknown match) |
+| `GET /api/matches/:id/summaries` | Public | `?limit=3` (max `20`) | `200 { summaries: [{ cycle, innings, highlights, createdAt }] }` (`404` unknown match) |
 | `POST /api/matches/:id/simulate` | Admin | — | `200 { status: "ok", ball }` (`401` no token, `403` fan, `404` unknown match) |
 | `POST /api/matches/:id/predictions` | User | `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`) | `201 { prediction }` (`400` locked/invalid, `409` duplicate or no more overs) |
 | `GET /api/matches/:id/predictions/next` | User | — | `200 { innings, over, cycle, locked: false, prediction }` or `{ available: false, reason: "innings_ending" }` |
@@ -131,6 +132,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 | `commentary` | `type, seq, text` | Background AI or template commentary line attached to a ball by `seq`. |
 | `leaderboard` | `type, matchId, leaderboard` | Updated standings broadcast after an over finishes and is scored. |
 | `chat` | `type, id, name, text, createdAt` | Approved fan chat message broadcast (never includes email). |
+| `summary` | `type, innings, cycle, highlights` | 3-highlight AI (or template fallback) summary when an innings ends. |
 
 ---
 
@@ -146,7 +148,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 | **M6** AI features | Done | Non-blocking commentary (8s timeout, max 2 concurrent, budget/priority, digit + word-number + over guardrails, template fallback) and grounded `/ask` (rules first, facts JSON, number check, refusal). |
 | **M7** Product quality | Done | Mobile-first dark/light UI in `public/`, bottom mobile tabs, desktop 2-column grid, `<dialog>` auth modal, skeletons, empty/error states, `aria-live`, keyboard focus, reduced motion, 47.9 KB CSS+JS. |
 | **G1** Redis / 2 WS instances | Not done | Single-process in-memory `EventEmitter` and WS client map only; no Redis pub/sub or multi-instance setup. |
-| **G2** AI innings summary | Not done | No end-of-innings 3-highlight summary generator is implemented. |
+| **G2** AI innings summary | Done | Generates 3 grounded highlights in background (`innings_summaries`, unique per cycle/innings, 8s timeout, guardrails + template fallback), served at `/summaries` and broadcast via WS `type: "summary"`. |
 | **Bonus** Push notifications | Not done | No Web Push / service worker wicket notifications. |
 | **Bonus** Offline PWA | Not done | No manifest or service worker for offline scorecard caching. |
 | **Bonus** Voice "Ask the match" | Not done | Text input and example chips only; no speech-to-text input. |
