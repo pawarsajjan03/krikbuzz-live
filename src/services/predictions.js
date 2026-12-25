@@ -1,8 +1,9 @@
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
-import { computeScoreboard } from './scoreboard.js';
+import { computeScoreboard, MAX_LEGAL_BALLS, MAX_OVERS } from './scoreboard.js';
 
 export const VALID_BUCKETS = ['0-5', '6-10', '11+'];
+export { MAX_OVERS };
 
 /**
  * Map total runs in an over to its prediction bucket.
@@ -29,34 +30,42 @@ export function scorePrediction(predictedBucket, actualBucket) {
  */
 export function getNextPredictableOver(currentCycle, cycleBalls) {
   if (!cycleBalls || cycleBalls.length === 0) {
-    return { cycle: currentCycle, innings: 1, over: 0 };
+    return { cycle: currentCycle, innings: 1, over: 0, available: true };
   }
 
   const score = computeScoreboard(cycleBalls);
-  const inningsEnded = score.wickets >= 10 || score.legalBalls >= 120;
+  const inningsEnded = score.wickets >= 10 || score.legalBalls >= MAX_LEGAL_BALLS;
 
   if (inningsEnded) {
     if (score.innings === 1) {
-      return { cycle: currentCycle, innings: 2, over: 0 };
+      return { cycle: currentCycle, innings: 2, over: 0, available: true };
     }
-    return { cycle: currentCycle + 1, innings: 1, over: 0 };
+    return { cycle: currentCycle + 1, innings: 1, over: 0, available: true };
   }
 
   const inningsBalls = cycleBalls.filter((b) => b.innings === score.innings);
   if (inningsBalls.length === 0) {
-    return { cycle: currentCycle, innings: score.innings, over: 0 };
+    return { cycle: currentCycle, innings: score.innings, over: 0, available: true };
   }
 
   const latestBall = inningsBalls[inningsBalls.length - 1];
-  const overCompleted =
-    score.legalBalls > 0 &&
-    score.legalBalls % 6 === 0 &&
-    (latestBall.is_legal ?? latestBall.isLegal);
+  const nextOver = latestBall.over + 1;
+
+  if (nextOver >= MAX_OVERS) {
+    return {
+      cycle: currentCycle,
+      innings: score.innings,
+      over: nextOver,
+      available: false,
+      reason: 'innings_ending',
+    };
+  }
 
   return {
     cycle: currentCycle,
     innings: score.innings,
-    over: overCompleted ? latestBall.over + 1 : latestBall.over + 1,
+    over: nextOver,
+    available: true,
   };
 }
 

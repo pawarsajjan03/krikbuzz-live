@@ -438,17 +438,32 @@
       if (nextRes.ok) {
         const next = await nextRes.json();
         state.nextPred = next;
-        const hasPred = Boolean(next.prediction);
-        $('pred-next-label').textContent = hasPred
-          ? `Innings ${next.innings} - Over ${next.over + 1} · Locked in: ${next.prediction.bucket}`
-          : `Innings ${next.innings} - Over ${next.over + 1}`;
-        document.querySelectorAll('.bucket-tile').forEach((tile) => {
-          tile.disabled = hasPred;
-          if (hasPred) {
-            tile.setAttribute('aria-pressed', String(tile.dataset.bucket === next.prediction.bucket));
-          }
-        });
-        $('pred-submit').disabled = hasPred || !state.selectedBucket;
+        const submitBtn = $('pred-submit');
+
+        if (next.available === false) {
+          $('pred-next-label').textContent =
+            'Innings ending. Predictions reopen during the next innings';
+          document.querySelectorAll('.bucket-tile').forEach((tile) => {
+            tile.disabled = true;
+            tile.setAttribute('aria-pressed', 'false');
+          });
+          submitBtn.classList.add('hidden');
+          submitBtn.disabled = true;
+        } else {
+          submitBtn.classList.remove('hidden');
+          const hasPred = Boolean(next.prediction);
+          const overText = `Over ${next.over + 1} (balls ${next.over}.1 to ${next.over}.6)`;
+          $('pred-next-label').textContent = hasPred
+            ? `Innings ${next.innings} · ${overText} · Locked in: ${next.prediction.bucket}`
+            : `Innings ${next.innings} · ${overText}`;
+          document.querySelectorAll('.bucket-tile').forEach((tile) => {
+            tile.disabled = hasPred;
+            if (hasPred) {
+              tile.setAttribute('aria-pressed', String(tile.dataset.bucket === next.prediction.bucket));
+            }
+          });
+          submitBtn.disabled = hasPred || !state.selectedBucket;
+        }
       }
 
       if (mineRes.ok) {
@@ -461,7 +476,11 @@
           $('pred-mine-empty').classList.add('hidden');
           for (const p of predictions.slice(0, 5)) {
             const li = el('li');
-            const label = el('span', 'tabular', `Inn ${p.innings}, Ov ${p.over + 1} (${p.bucket})`);
+            const label = el(
+              'span',
+              'tabular',
+              `Inn ${p.innings}, Over ${p.over + 1} (${p.over}.1–${p.over}.6) · ${p.bucket}`
+            );
             const ptsCls =
               p.points_awarded === 10
                 ? 'pts-chip pts-10'

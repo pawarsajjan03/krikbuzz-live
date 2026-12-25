@@ -1,3 +1,6 @@
+export const MAX_OVERS = 20;
+export const MAX_LEGAL_BALLS = MAX_OVERS * 6;
+
 /**
  * Return the contiguous tail of balls belonging to the current active innings.
  * This allows infinite match cycles (innings 1 -> 2 -> 1...) without mixing old cycles.

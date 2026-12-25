@@ -5,6 +5,7 @@ import { getCurrentState } from '../services/matchState.js';
 import {
   getLeaderboard,
   getNextPredictableOver,
+  MAX_OVERS,
   VALID_BUCKETS,
 } from '../services/predictions.js';
 
@@ -26,8 +27,8 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Innings must be 1 or 2' });
   }
 
-  if (!Number.isInteger(over) || over < 0 || over >= 20) {
-    return res.status(400).json({ error: 'Over must be an integer between 0 and 19' });
+  if (!Number.isInteger(over) || over < 0) {
+    return res.status(400).json({ error: 'Over must be a non-negative integer' });
   }
 
   const client = await getPool().connect();
@@ -50,10 +51,17 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
     const state = await getCurrentState(matchId, client);
     const nextTarget = getNextPredictableOver(state.cycle, state.balls);
 
+    if (over >= MAX_OVERS || nextTarget.available === false) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'No more overs in this innings',
+      });
+    }
+
     if (innings !== nextTarget.innings || over !== nextTarget.over) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Over is locked. Only the next unstarted over (innings ${nextTarget.innings}, over ${nextTarget.over}) can be predicted`,
+        error: `Over is locked. Only Over ${nextTarget.over + 1} (balls ${nextTarget.over}.1 to ${nextTarget.over}.6) of innings ${nextTarget.innings} can be predicted`,
       });
     }
 
@@ -89,6 +97,13 @@ router.get('/:id/predictions/next', requireAuth, async (req, res) => {
     }
 
     const nextTarget = getNextPredictableOver(state.cycle, state.balls);
+    if (nextTarget.available === false) {
+      return res.status(200).json({
+        available: false,
+        reason: nextTarget.reason || 'innings_ending',
+      });
+    }
+
     const existingRes = await getPool().query(
       `SELECT id, bucket, innings, over, cycle
        FROM predictions

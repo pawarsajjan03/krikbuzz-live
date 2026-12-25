@@ -2,7 +2,7 @@ import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
 import { scoreCompletedOver } from './predictions.js';
-import { computeScoreboard } from './scoreboard.js';
+import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 
 const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
 const BOWLERS = ['Starc', 'Cummins', 'Hazlewood', 'Zampa', 'Marsh'];
@@ -118,7 +118,7 @@ export async function generateNextBall(matchId) {
     const existingBalls = ballsRes.rows;
     const currentScore = computeScoreboard(existingBalls);
     const inningsEnded =
-      currentScore.wickets >= 10 || currentScore.legalBalls >= 120;
+      currentScore.wickets >= 10 || currentScore.legalBalls >= MAX_LEGAL_BALLS;
 
     let innings = currentScore.innings;
     let legalBallsInInnings = currentScore.legalBalls;

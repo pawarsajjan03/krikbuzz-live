@@ -272,4 +272,47 @@ describe('Predictions and leaderboard API', () => {
     assert.equal(mineData.predictions[0].points_awarded, 10);
     assert.equal(mineData.predictions[0].over, 0);
   });
+
+  it('rejects over index 20 with 409 and returns available:false in the last over', async () => {
+    const pool = getPool();
+
+    // Valid middle-over prediction still works (over 1 is currently next unstarted over)
+    const middleOk = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${users[0].token}`,
+      },
+      body: JSON.stringify({ innings: 1, over: 1, bucket: '6-10' }),
+    });
+    assert.equal(middleOk.status, 201);
+
+    // Move match into the last over (over index 19, ball 19.1)
+    await pool.query(
+      `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
+       VALUES ($1, 100, 1, 1, 19, 1, 'Virat', 'Starc', 1, 0, true, false)`,
+      [testMatchId]
+    );
+
+    const nextRes = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions/next`, {
+      headers: { Authorization: `Bearer ${users[0].token}` },
+    });
+    assert.equal(nextRes.status, 200);
+    assert.deepEqual(await nextRes.json(), {
+      available: false,
+      reason: 'innings_ending',
+    });
+
+    const over20Res = await fetch(`${baseUrl}/api/matches/${testMatchId}/predictions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${users[0].token}`,
+      },
+      body: JSON.stringify({ innings: 1, over: 20, bucket: '6-10' }),
+    });
+    assert.equal(over20Res.status, 409);
+    const body = await over20Res.json();
+    assert.equal(body.error, 'No more overs in this innings');
+  });
 });

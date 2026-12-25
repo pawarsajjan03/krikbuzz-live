@@ -175,7 +175,7 @@ export function answerFromRules(question, facts) {
     if (!lastBall) {
       return `${scopeLabel}, no bowler has started bowling yet.`;
     }
-    return `${scopeLabel}, ${lastBall.bowler} is bowling the current over (${facts.currentOver.over}).`;
+    return `${scopeLabel}, ${lastBall.bowler} is bowling Over ${facts.currentOver.over + 1} (balls ${facts.currentOver.over}.1 to ${facts.currentOver.over}.6).`;
   }
 
   if (/\b(how\s*many\s*fours|number\s*of\s*fours|total\s*fours)\b/.test(q)) {
