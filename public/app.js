@@ -391,15 +391,22 @@
     const top = el('div', 'ball-top');
     const meta = el('div', 'ball-meta');
     meta.appendChild(el('span', 'over-badge tabular', `${ball.over}.${ball.ball}`));
+    if (!ball.isLegal) {
+      meta.appendChild(el('span', 'extra-tag', ball.runs === 0 ? 'Wd' : 'Nb'));
+    }
     meta.appendChild(el('span', '', `${ball.bowler} to ${ball.batsman}`));
     meta.appendChild(el('span', 'latest-tag hidden', 'Latest'));
 
+    const totalExtra = Number(ball.runs || 0) + Number(ball.extras || 0);
     const runLabel = ball.isWicket
       ? 'WICKET'
       : !ball.isLegal
-        ? `${ball.runs === 0 ? 'Wd' : 'Nb'} +${ball.runs + ball.extras}`
+        ? ball.runs === 0
+          ? (totalExtra === 1 ? 'Wd · 1 extra' : `Wd + ${totalExtra}`)
+          : `Nb + ${totalExtra}`
         : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
-    top.append(meta, el('span', 'runs-badge tabular', runLabel));
+    const badgeCls = !ball.isLegal ? 'runs-badge badge-extra tabular' : 'runs-badge tabular';
+    top.append(meta, el('span', badgeCls, runLabel));
 
     const comm = el('p', 'ball-commentary', ball.commentary || 'Commentary coming up...');
     li.append(top, comm);
@@ -523,6 +530,7 @@
       setOfflineMode(false);
       setStatus('Live', 'status-live', false);
       fetchServerScore();
+      if (state.token) loadPredictionState();
     });
 
     ws.addEventListener('message', (event) => {
@@ -570,8 +578,18 @@
 
       if (nextRes.ok) {
         const next = await nextRes.json();
+        const prevKey =
+          state.nextPred && state.nextPred.available !== false
+            ? `${state.nextPred.cycle}:${state.nextPred.innings}:${state.nextPred.over}`
+            : null;
+        const newKey =
+          next.available !== false
+            ? `${next.cycle}:${next.innings}:${next.over}`
+            : null;
+
         state.nextPred = next;
         const submitBtn = $('pred-submit');
+        const fb = $('pred-feedback');
 
         if (next.available === false) {
           $('pred-next-label').textContent =
@@ -585,17 +603,32 @@
         } else {
           submitBtn.classList.remove('hidden');
           const hasPred = Boolean(next.prediction);
+
+          if (!hasPred && newKey !== prevKey) {
+            state.selectedBucket = null;
+            document.querySelectorAll('.bucket-tile').forEach((tile) => {
+              tile.setAttribute('aria-pressed', 'false');
+            });
+            if (!state.offlineMode) fb.classList.add('hidden');
+          }
+
           const overText = `Over ${next.over + 1} (balls ${next.over}.1 to ${next.over}.6)`;
           $('pred-next-label').textContent = hasPred
             ? `Innings ${next.innings} · ${overText} · Locked in: ${next.prediction.bucket}`
             : `Innings ${next.innings} · ${overText}`;
+
+          if (hasPred) {
+            fb.textContent = `Locked in: ${next.prediction.bucket}`;
+            fb.className = 'inline-msg msg-success-bg';
+          }
+
           document.querySelectorAll('.bucket-tile').forEach((tile) => {
-            tile.disabled = hasPred;
+            tile.disabled = hasPred || state.offlineMode;
             if (hasPred) {
               tile.setAttribute('aria-pressed', String(tile.dataset.bucket === next.prediction.bucket));
             }
           });
-          submitBtn.disabled = hasPred || !state.selectedBucket;
+          submitBtn.disabled = hasPred || state.offlineMode || !state.selectedBucket;
         }
       }
 

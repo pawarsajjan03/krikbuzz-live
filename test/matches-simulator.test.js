@@ -195,5 +195,16 @@ describe('Matches, balls, and simulator API', () => {
       `${baseUrl}/api/matches/${testMatchId}/balls?last=0`
     );
     assert.equal(badLast.status, 400);
+
+    // Legal balls must never share the same (cycle, innings, over, ball)
+    const seenLegal = new Set();
+    for (const b of allData.balls) {
+      if (b.isLegal) {
+        const key = `${b.cycle}:${b.innings}:${b.over}:${b.ball}`;
+        assert.ok(!seenLegal.has(key), `Duplicate legal ball label: ${key}`);
+        seenLegal.add(key);
+        assert.ok(b.ball >= 1 && b.ball <= 6);
+      }
+    }
   });
 });
