@@ -7,6 +7,19 @@ const REPLAY_BATCH_SIZE = 500;
 const HEARTBEAT_INTERVAL_MS = 30000;
 const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB backpressure limit
 
+function getPositiveIntEnv(name, fallback) {
+  const parsed = Number(process.env[name]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
 function parseSince(rawSince) {
   if (typeof rawSince !== 'string' || !/^\d+$/.test(rawSince)) {
     return 0;
@@ -18,9 +31,21 @@ function parseSince(rawSince) {
 /**
  * Attach the WebSocket hub at /ws to an existing Node HTTP server.
  */
-export function attachWebSocketHub(httpServer) {
+export function attachWebSocketHub(httpServer, options = {}) {
+  const maxPerIp = options.maxPerIp ?? getPositiveIntEnv('WS_MAX_PER_IP', 100);
+  const maxTotal = options.maxTotal ?? getPositiveIntEnv('WS_MAX_TOTAL', 500);
+
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   const clientsByMatch = new Map();
+  const connectionsByIp = new Map();
+  let totalConnections = 0;
+
+  function releaseSlot(ip) {
+    totalConnections = Math.max(0, totalConnections - 1);
+    const count = (connectionsByIp.get(ip) || 0) - 1;
+    if (count <= 0) connectionsByIp.delete(ip);
+    else connectionsByIp.set(ip, count);
+  }
 
   function addClient(client) {
     let set = clientsByMatch.get(client.matchId);
@@ -32,6 +57,10 @@ export function attachWebSocketHub(httpServer) {
   }
 
   function removeClient(client) {
+    if (client.removed) return;
+    client.removed = true;
+    releaseSlot(client.ip);
+
     const set = clientsByMatch.get(client.matchId);
     if (!set) return;
     set.delete(client);
@@ -167,11 +196,36 @@ export function attachWebSocketHub(httpServer) {
   heartbeat.unref?.();
 
   wss.on('connection', async (ws, req) => {
+    const ip = getClientIp(req);
+    const ipCount = connectionsByIp.get(ip) || 0;
+
+    if (totalConnections >= maxTotal) {
+      ws.close(1013, 'Server at connection limit');
+      return;
+    }
+    if (ipCount >= maxPerIp) {
+      ws.close(1013, 'Too many connections from this IP');
+      return;
+    }
+
+    // Reserve slot immediately before async DB check
+    totalConnections += 1;
+    connectionsByIp.set(ip, ipCount + 1);
+    let slotClaimedByClient = false;
+
+    const releaseReserved = () => {
+      if (!slotClaimedByClient) {
+        slotClaimedByClient = true;
+        releaseSlot(ip);
+      }
+    };
+
     const url = new URL(req.url || '/ws', 'http://localhost');
     const matchId = (url.searchParams.get('matchId') || '').trim();
     const since = parseSince(url.searchParams.get('since'));
 
     if (!matchId) {
+      releaseReserved();
       ws.close(4004, 'Unknown matchId');
       return;
     }
@@ -182,21 +236,27 @@ export function attachWebSocketHub(httpServer) {
         [matchId]
       );
       if (matchRes.rowCount === 0) {
+        releaseReserved();
         ws.close(4004, 'Unknown matchId');
         return;
       }
     } catch {
+      releaseReserved();
       ws.close(1011, 'Failed to validate matchId');
       return;
     }
 
     if (ws.readyState !== WebSocket.OPEN) {
+      releaseReserved();
       return;
     }
 
+    slotClaimedByClient = true;
     const client = {
       ws,
+      ip,
       matchId,
+      removed: false,
       replaying: true,
       buffer: [],
       lastSentSeq: since,

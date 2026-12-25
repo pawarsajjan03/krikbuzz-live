@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getPool } from '../db/pool.js';
+import { matchEvents } from '../events/matchEvents.js';
 import { requireAuth } from '../middleware/auth.js';
 import { getCurrentState } from '../services/matchState.js';
 import {
@@ -8,8 +9,14 @@ import {
   MAX_OVERS,
   VALID_BUCKETS,
 } from '../services/predictions.js';
+import { createTtlCache } from '../services/ttlCache.js';
 
 const router = Router();
+const leaderboardCache = createTtlCache(1000);
+
+matchEvents.on('leaderboard', ({ matchId }) => {
+  leaderboardCache.delete(`leaderboard:${matchId}`);
+});
 
 router.post('/:id/predictions', requireAuth, async (req, res) => {
   const matchId = req.params.id;
@@ -162,6 +169,11 @@ router.get('/:id/predictions/mine', requireAuth, async (req, res) => {
 
 router.get('/:id/leaderboard', async (req, res) => {
   const matchId = req.params.id;
+  const cacheKey = `leaderboard:${matchId}`;
+  const cached = leaderboardCache.get(cacheKey);
+  if (cached) {
+    return res.status(200).json(cached);
+  }
 
   try {
     const matchRes = await getPool().query(
@@ -173,7 +185,9 @@ router.get('/:id/leaderboard', async (req, res) => {
     }
 
     const leaderboard = await getLeaderboard(matchId);
-    return res.status(200).json({ leaderboard });
+    const payload = { leaderboard };
+    leaderboardCache.set(cacheKey, payload);
+    return res.status(200).json(payload);
   } catch {
     return res.status(500).json({ error: 'Failed to load leaderboard' });
   }

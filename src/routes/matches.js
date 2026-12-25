@@ -1,13 +1,23 @@
 import { Router } from 'express';
 import { getPool } from '../db/pool.js';
+import { matchEvents } from '../events/matchEvents.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getCurrentState } from '../services/matchState.js';
 import { formatBall, generateNextBall } from '../services/simulator.js';
 import { getLatestSummaries } from '../services/summary.js';
+import { createTtlCache } from '../services/ttlCache.js';
 
 const router = Router();
+const matchesCache = createTtlCache(1000);
+
+matchEvents.on('ball', () => matchesCache.delete('matches'));
 
 router.get('/', async (_req, res) => {
+  const cached = matchesCache.get('matches');
+  if (cached) {
+    return res.status(200).json(cached);
+  }
+
   try {
     const matchesRes = await getPool().query(
       `SELECT id
@@ -30,7 +40,9 @@ router.get('/', async (_req, res) => {
       })
     );
 
-    return res.status(200).json({ matches });
+    const payload = { matches };
+    matchesCache.set('matches', payload);
+    return res.status(200).json(payload);
   } catch {
     return res.status(500).json({ error: 'Failed to load matches' });
   }

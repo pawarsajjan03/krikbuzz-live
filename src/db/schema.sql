@@ -73,6 +73,12 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 CREATE INDEX IF NOT EXISTS idx_chat_messages_match_created
   ON chat_messages (match_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_balls_match_cycle_innings_over
+  ON balls (match_id, cycle, innings, over);
+
+CREATE INDEX IF NOT EXISTS idx_predictions_match_cycle_innings_over
+  ON predictions (match_id, cycle, innings, over);
+
 CREATE TABLE IF NOT EXISTS innings_summaries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,

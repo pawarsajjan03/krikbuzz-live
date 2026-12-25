@@ -31,3 +31,41 @@ export function createChatRateLimiter({
     },
   };
 }
+
+/**
+ * Create a sliding-window limiter with separate peek() and hit() helpers
+ * (used for login so only failed attempts are counted).
+ */
+export function createAuthRateLimiter({
+  windowMs = 15 * 60 * 1000,
+  maxAttempts = 10,
+} = {}) {
+  const buckets = new Map();
+
+  function prune(key, now) {
+    const cutoff = now - windowMs;
+    const list = (buckets.get(key) || []).filter((ts) => ts > cutoff);
+    if (list.length === 0) buckets.delete(key);
+    else buckets.set(key, list);
+    return list;
+  }
+
+  return {
+    peek(key, now = Date.now()) {
+      const list = prune(key, now);
+      if (list.length >= maxAttempts) {
+        const retryAfterMs = list[0] + windowMs - now;
+        return {
+          allowed: false,
+          retryAfter: Math.max(1, Math.ceil(retryAfterMs / 1000)),
+        };
+      }
+      return { allowed: true, retryAfter: 0 };
+    },
+    hit(key, now = Date.now()) {
+      const list = prune(key, now);
+      list.push(now);
+      buckets.set(key, list);
+    },
+  };
+}
