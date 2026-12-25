@@ -44,10 +44,14 @@ export async function initSchema() {
   const sql = fs.readFileSync(schemaPath, 'utf8');
   const client = await getPool().connect();
   try {
-    await client.query('SELECT pg_advisory_lock(918273)');
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(918273)');
     await client.query(sql);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
   } finally {
-    await client.query('SELECT pg_advisory_unlock(918273)').catch(() => {});
     client.release();
   }
 }

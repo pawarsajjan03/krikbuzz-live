@@ -211,14 +211,37 @@ export function isCommentaryValid(text, ball, score) {
   return true;
 }
 
+const DEFAULT_COMMENTARY_TIMEOUT_MS = 8000;
+const MAX_CONCURRENT_COMMENTARY_LLM = 2;
+
+let inFlightCommentaryCalls = 0;
+
+/**
+ * Read the commentary LLM timeout in milliseconds from COMMENTARY_TIMEOUT_MS (default 8000).
+ */
+export function getCommentaryTimeoutMs() {
+  const parsed = Number(process.env.COMMENTARY_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_COMMENTARY_TIMEOUT_MS;
+}
+
 /**
  * Generate one line of commentary (LLM with guardrails, or deterministic template).
  */
 export async function generateCommentaryLine(
   ball,
   score,
-  { llmCall = callLlmJson, timeoutMs = 3000, timestamps = commentaryCallTimestamps } = {}
+  {
+    llmCall = callLlmJson,
+    timeoutMs = getCommentaryTimeoutMs(),
+    timestamps = commentaryCallTimestamps,
+  } = {}
 ) {
+  if (inFlightCommentaryCalls >= MAX_CONCURRENT_COMMENTARY_LLM) {
+    return buildTemplateCommentary(ball);
+  }
+
   if (!canUseCommentaryLlm(ball, Date.now(), timestamps)) {
     return buildTemplateCommentary(ball);
   }
@@ -246,6 +269,7 @@ export async function generateCommentaryLine(
     },
   });
 
+  inFlightCommentaryCalls += 1;
   try {
     const result = await llmCall({ systemPrompt, userPrompt, timeoutMs });
     const line = result?.commentary?.trim();
@@ -253,7 +277,20 @@ export async function generateCommentaryLine(
       return line;
     }
   } catch (err) {
-    console.warn(`Commentary LLM fallback: ${err.message}`);
+    const isTimeout =
+      err?.name === 'AbortError' ||
+      /abort|timed?\s*out/i.test(String(err?.message || ''));
+    if (isTimeout) {
+      console.warn(
+        `Commentary LLM timeout after ${timeoutMs}ms (seq ${ball.seq}) — using template`
+      );
+    } else {
+      console.warn(
+        `Commentary LLM fallback (seq ${ball.seq}): ${err?.message || 'unknown error'}`
+      );
+    }
+  } finally {
+    inFlightCommentaryCalls -= 1;
   }
 
   return buildTemplateCommentary(ball);

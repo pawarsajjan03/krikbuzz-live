@@ -14,6 +14,7 @@ import {
   canUseCommentaryLlm,
   generateAndSaveCommentary,
   generateCommentaryLine,
+  getCommentaryTimeoutMs,
 } from '../src/services/commentary.js';
 import { attachWebSocketHub } from '../src/ws/hub.js';
 
@@ -76,6 +77,103 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
     });
 
     assert.equal(line, buildTemplateCommentary(ball));
+  });
+
+  it('uses COMMENTARY_TIMEOUT_MS (default 8000) and limits concurrent LLM calls to 2', async () => {
+    const prevTimeout = process.env.COMMENTARY_TIMEOUT_MS;
+    const prevLimit = process.env.COMMENTARY_LLM_PER_MIN;
+    delete process.env.COMMENTARY_TIMEOUT_MS;
+    process.env.COMMENTARY_LLM_PER_MIN = '10';
+
+    try {
+      assert.equal(getCommentaryTimeoutMs(), 8000);
+      process.env.COMMENTARY_TIMEOUT_MS = '6500';
+      assert.equal(getCommentaryTimeoutMs(), 6500);
+
+      let releaseAll;
+      const gate = new Promise((resolve) => {
+        releaseAll = resolve;
+      });
+      const seenTimeouts = [];
+      let llmCalls = 0;
+
+      const makeBall = (seq) => ({
+        seq,
+        matchId: testMatchId,
+        batsman: 'Gill',
+        bowler: 'Starc',
+        runs: 4,
+        extras: 0,
+        isLegal: true,
+        isWicket: false,
+        over: 0,
+        ball: seq,
+      });
+      const score = { runs: 4, wickets: 0, overs: '0.1' };
+      const timestamps = [];
+
+      const slowLlm = async ({ timeoutMs }) => {
+        llmCalls += 1;
+        seenTimeouts.push(timeoutMs);
+        await gate;
+        return { commentary: 'FOUR! Gill crunches Starc through covers!' };
+      };
+
+      const p1 = generateCommentaryLine(makeBall(1), score, { timestamps, llmCall: slowLlm });
+      const p2 = generateCommentaryLine(makeBall(2), score, { timestamps, llmCall: slowLlm });
+      const p3 = generateCommentaryLine(makeBall(3), score, { timestamps, llmCall: slowLlm });
+
+      // 3rd call must skip the LLM immediately and return the template
+      assert.equal(await p3, buildTemplateCommentary(makeBall(3)));
+      assert.equal(llmCalls, 2);
+      assert.deepEqual(seenTimeouts, [6500, 6500]);
+
+      releaseAll();
+      assert.equal(await p1, 'FOUR! Gill crunches Starc through covers!');
+      assert.equal(await p2, 'FOUR! Gill crunches Starc through covers!');
+    } finally {
+      if (prevTimeout === undefined) delete process.env.COMMENTARY_TIMEOUT_MS;
+      else process.env.COMMENTARY_TIMEOUT_MS = prevTimeout;
+      if (prevLimit === undefined) delete process.env.COMMENTARY_LLM_PER_MIN;
+      else process.env.COMMENTARY_LLM_PER_MIN = prevLimit;
+    }
+  });
+
+  it('logs one short line on timeout and falls back to template', async () => {
+    const ball = {
+      seq: 9,
+      matchId: testMatchId,
+      batsman: 'Rohit',
+      bowler: 'Cummins',
+      runs: 1,
+      extras: 0,
+      isLegal: true,
+      isWicket: false,
+      over: 1,
+      ball: 3,
+    };
+    const score = { runs: 12, wickets: 0, overs: '1.3' };
+    const warnings = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+
+    try {
+      const line = await generateCommentaryLine(ball, score, {
+        timestamps: [],
+        timeoutMs: 8000,
+        llmCall: async () => {
+          const err = new Error('This operation was aborted');
+          err.name = 'AbortError';
+          throw err;
+        },
+      });
+      assert.equal(line, buildTemplateCommentary(ball));
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /timeout after 8000ms \(seq 9\)/i);
+      assert.ok(!warnings[0].includes('\n'));
+    } finally {
+      console.warn = origWarn;
+    }
   });
 
   it('enforces per-minute call limit and falls back to template', () => {
