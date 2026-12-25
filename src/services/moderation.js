@@ -33,6 +33,7 @@ export async function moderateChatMessage(
       systemPrompt: SYSTEM_PROMPT,
       userPrompt: buildSafeUserPrompt(text),
       timeoutMs,
+      category: 'moderation',
     });
 
     if (typeof result?.allowed !== 'boolean') {

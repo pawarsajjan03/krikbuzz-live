@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { gzipMiddleware } from './middleware/gzip.js';
+import adminRoutes from './routes/admin.js';
 import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
@@ -60,6 +61,7 @@ export function createApp(options = {}) {
   });
 
   app.use('/api/auth', createAuthRouter(options));
+  app.use('/api/admin', adminRoutes);
   app.use('/api/matches', matchRoutes);
   app.use('/api/matches', predictionRoutes);
   app.use('/api/matches', createChatRouter(options));

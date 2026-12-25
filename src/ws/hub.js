@@ -28,6 +28,19 @@ function parseSince(rawSince) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+const activeHubs = new Set();
+
+/**
+ * Return the total number of WebSocket clients currently watching a match.
+ */
+export function getMatchViewerCount(matchId) {
+  let count = 0;
+  for (const hub of activeHubs) {
+    count += hub.getViewerCount(matchId);
+  }
+  return count;
+}
+
 /**
  * Attach the WebSocket hub at /ws to an existing Node HTTP server.
  */
@@ -310,9 +323,13 @@ export function attachWebSocketHub(httpServer, options = {}) {
     }
   });
 
-  return {
+  const hubApi = {
     wss,
+    getViewerCount(matchId) {
+      return clientsByMatch.get(matchId)?.size || 0;
+    },
     close() {
+      activeHubs.delete(hubApi);
       clearInterval(heartbeat);
       matchEvents.off('ball', onBall);
       matchEvents.off('score', onScore);
@@ -323,4 +340,7 @@ export function attachWebSocketHub(httpServer, options = {}) {
       return new Promise((resolve) => wss.close(resolve));
     },
   };
+
+  activeHubs.add(hubApi);
+  return hubApi;
 }

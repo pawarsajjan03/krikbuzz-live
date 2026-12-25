@@ -1,3 +1,5 @@
+import { recordLlmCall, recordLlmError } from './llmBudget.js';
+
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
@@ -20,12 +22,15 @@ export async function callLlmJson({
   systemPrompt,
   userPrompt,
   timeoutMs = 3000,
+  category = 'other',
   fetchImpl = fetch,
 }) {
   const { apiKey, model, baseUrl } = getLlmConfig();
   if (!apiKey) {
     throw new Error('LLM_API_KEY is not configured');
   }
+
+  recordLlmCall(category);
 
   const endpoint = `${baseUrl}/${encodeURIComponent(model)}:generateContent`;
   const controller = new AbortController();
@@ -65,7 +70,10 @@ export async function callLlmJson({
       } catch {
         // keep fallback shortMsg
       }
-      throw new Error(`LLM HTTP ${res.status}: ${String(shortMsg).slice(0, 160)}`);
+      recordLlmError(res.status, category);
+      const err = new Error(`LLM HTTP ${res.status}: ${String(shortMsg).slice(0, 160)}`);
+      err.status = res.status;
+      throw err;
     }
 
     const data = await res.json();

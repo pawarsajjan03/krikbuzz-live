@@ -239,7 +239,12 @@ export async function answerMatchQuestion(
   const userPrompt = `Facts:\n${JSON.stringify(facts)}\n\n<QUESTION>\n${sanitizedQuestion}\n</QUESTION>`;
 
   try {
-    const result = await llmCall({ systemPrompt, userPrompt, timeoutMs });
+    const result = await llmCall({
+      systemPrompt,
+      userPrompt,
+      timeoutMs,
+      category: 'ask',
+    });
     const answer = typeof result?.answer === 'string' ? result.answer.trim() : '';
     if (!answer) {
       return ASK_REFUSAL;

@@ -92,8 +92,12 @@ Copy from [`.env.example`](./.env.example). No real values are stored in the rep
 | `LLM_API_KEY` | API key for the Gemini `generateContent` endpoint. |
 | `LLM_MODEL` | Gemini model name (defaults to `gemini-3.5-flash-lite`). |
 | `LLM_BASE_URL` | Optional base URL override for the Gemini models API. |
-| `COMMENTARY_LLM_PER_MIN` | Max AI commentary LLM calls per minute (defaults to `8`). |
+| `COMMENTARY_LLM_PER_MIN` | Max AI commentary LLM calls per minute (defaults to `4`). |
+| `COMMENTARY_LLM_PER_DAY` | Max AI commentary LLM calls per UTC day, persisted in Postgres (defaults to `300`). |
+| `LLM_DAILY_SOFT_LIMIT` | Total daily LLM soft cap; commentary stops at 70% to reserve quota for moderation, Ask, and summaries (defaults to `1000`). |
 | `COMMENTARY_TIMEOUT_MS` | Timeout in ms for background commentary LLM calls (defaults to `8000`). |
+| `WS_MAX_PER_IP` | Max concurrent WebSocket connections per IP (defaults to `100`). |
+| `WS_MAX_TOTAL` | Max total concurrent WebSocket connections (defaults to `500`). |
 
 ---
 
@@ -178,7 +182,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 |---|---|---|
 | Planning & spec review | Breaking `PROBLEM.md` into build steps, drafting `SPEC.md`, `RULES.md`, and `ARCHITECTURE.md` | Verify all contract paths and scoring notes match the evaluation page. |
 | Code & test generation | Scaffolding Express routes, SQL schema, `ws` hub, services, `public/` UI, and `node:test` suites via Antigravity | Review auth, transaction locking, and UI accessibility on a real phone. |
-| Runtime: Commentary (M6a) | Gemini (`gemini-3.5-flash-lite`) generates one line from ball JSON only | Check prompt wording and template variety if you switch models. |
+| Runtime: Commentary (M6a) | Gemini (`gemini-3.5-flash-lite`) generates one line from ball JSON only when at least 1 WS viewer is connected; capped at 4/min, 300/day, 70% of daily soft limit, with a 60s HTTP 429 circuit breaker and template fallback | Check prompt wording and template variety if you switch models. |
 | Runtime: Moderation (M5) | Gemini classifies `<CHAT_TEXT>` JSON after local word/pattern checks | Review the local word list in `src/services/moderationList.js` for your audience. |
 | Runtime: Ask the match (M6b) | Gemini answers unmatched questions strictly from SQL-built `facts` JSON | Spot-check edge-case phrasings that should hit rules vs. refusal. |
 

@@ -1,6 +1,8 @@
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
+import { getMatchViewerCount } from '../ws/hub.js';
 import { callLlmJson } from './llm.js';
+import { canCommentaryUseBudget, recordLlmError } from './llmBudget.js';
 
 export const KNOWN_PLAYERS = [
   'Rohit',
@@ -52,7 +54,7 @@ function isPriorityBall(ball) {
  * Check per-minute LLM commentary call budget, prioritizing wickets, fours, and sixes.
  */
 export function canUseCommentaryLlm(ball, now = Date.now(), timestamps = commentaryCallTimestamps) {
-  const limit = Number(process.env.COMMENTARY_LLM_PER_MIN ?? 8);
+  const limit = Number(process.env.COMMENTARY_LLM_PER_MIN ?? 4);
   if (!Number.isFinite(limit) || limit <= 0) {
     return false;
   }
@@ -236,8 +238,17 @@ export async function generateCommentaryLine(
     llmCall = callLlmJson,
     timeoutMs = getCommentaryTimeoutMs(),
     timestamps = commentaryCallTimestamps,
+    viewerCount = getMatchViewerCount(ball.matchId),
   } = {}
 ) {
+  if (viewerCount <= 0) {
+    return buildTemplateCommentary(ball);
+  }
+
+  if (!canCommentaryUseBudget().allowed) {
+    return buildTemplateCommentary(ball);
+  }
+
   if (inFlightCommentaryCalls >= MAX_CONCURRENT_COMMENTARY_LLM) {
     return buildTemplateCommentary(ball);
   }
@@ -271,12 +282,21 @@ export async function generateCommentaryLine(
 
   inFlightCommentaryCalls += 1;
   try {
-    const result = await llmCall({ systemPrompt, userPrompt, timeoutMs });
+    const result = await llmCall({
+      systemPrompt,
+      userPrompt,
+      timeoutMs,
+      category: 'commentary',
+    });
     const line = result?.commentary?.trim();
     if (isCommentaryValid(line, ball, score)) {
       return line;
     }
   } catch (err) {
+    if (err?.status === 429) {
+      recordLlmError(429, 'commentary');
+      return buildTemplateCommentary(ball);
+    }
     const isTimeout =
       err?.name === 'AbortError' ||
       /abort|timed?\s*out/i.test(String(err?.message || ''));

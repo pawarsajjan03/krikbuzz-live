@@ -5,10 +5,17 @@ import { callLlmJson } from './llm.js';
 import { computeScoreboard } from './scoreboard.js';
 
 const SUMMARY_TIMEOUT_MS = 8000;
-const WORD_NUMBER_REGEX = new RegExp(
-  `\\b(${Object.keys(WORD_NUMBERS).join('|')})\\b`,
-  'gi'
-);
+let wordNumberRegex = null;
+
+function getWordNumberRegex() {
+  if (!wordNumberRegex) {
+    wordNumberRegex = new RegExp(
+      `\\b(${Object.keys(WORD_NUMBERS).join('|')})\\b`,
+      'gi'
+    );
+  }
+  return wordNumberRegex;
+}
 
 /**
  * Compute grounded innings summary facts strictly from stored database balls.
@@ -160,7 +167,7 @@ export function areHighlightsValid(highlights, facts) {
       if (!allowedNumbers.has(n)) return false;
     }
 
-    const words = text.match(WORD_NUMBER_REGEX) || [];
+    const words = text.match(getWordNumberRegex()) || [];
     for (const w of words) {
       const numeric = String(WORD_NUMBERS[w.toLowerCase()]);
       if (!allowedNumbers.has(numeric)) return false;
@@ -210,6 +217,7 @@ export async function generateAndSaveInningsSummary(
       systemPrompt,
       userPrompt: JSON.stringify(facts),
       timeoutMs,
+      category: 'summary',
     });
     const candidate = result?.highlights?.map((h) =>
       typeof h === 'string' ? h.trim() : h

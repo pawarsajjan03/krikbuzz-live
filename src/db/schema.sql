@@ -89,6 +89,13 @@ CREATE TABLE IF NOT EXISTS innings_summaries (
   UNIQUE (match_id, cycle, innings)
 );
 
+CREATE TABLE IF NOT EXISTS llm_usage (
+  day DATE PRIMARY KEY,
+  total_calls INT NOT NULL DEFAULT 0,
+  commentary_calls INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 UPDATE matches m
 SET last_seq = GREATEST(
   m.last_seq,

@@ -70,6 +70,7 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
     const score = { runs: 4, wickets: 0, overs: '0.1' };
 
     const line = await generateCommentaryLine(ball, score, {
+      viewerCount: 1,
       timestamps: [],
       llmCall: async () => ({
         commentary: 'FOUR! Gill hits his 99th boundary off Starc!',
@@ -119,9 +120,9 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
         return { commentary: 'FOUR! Gill crunches Starc through covers!' };
       };
 
-      const p1 = generateCommentaryLine(makeBall(1), score, { timestamps, llmCall: slowLlm });
-      const p2 = generateCommentaryLine(makeBall(2), score, { timestamps, llmCall: slowLlm });
-      const p3 = generateCommentaryLine(makeBall(3), score, { timestamps, llmCall: slowLlm });
+      const p1 = generateCommentaryLine(makeBall(1), score, { viewerCount: 1, timestamps, llmCall: slowLlm });
+      const p2 = generateCommentaryLine(makeBall(2), score, { viewerCount: 1, timestamps, llmCall: slowLlm });
+      const p3 = generateCommentaryLine(makeBall(3), score, { viewerCount: 1, timestamps, llmCall: slowLlm });
 
       // 3rd call must skip the LLM immediately and return the template
       assert.equal(await p3, buildTemplateCommentary(makeBall(3)));
@@ -159,6 +160,7 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
 
     try {
       const line = await generateCommentaryLine(ball, score, {
+        viewerCount: 1,
         timestamps: [],
         timeoutMs: 8000,
         llmCall: async () => {
@@ -227,6 +229,7 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
     const score = { runs: 6, wickets: 0, overs: '0.1' };
 
     const savedText = await generateAndSaveCommentary(ball, score, {
+      viewerCount: 1,
       timestamps: [],
       llmCall: async () => ({
         commentary: 'SIX! Rohit smashes Cummins for 6!',

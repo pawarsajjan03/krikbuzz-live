@@ -3,6 +3,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { closePool, initSchema } from './db/pool.js';
 import { startCleanup, stopCleanup } from './services/cleanup.js';
+import { loadTodayLlmUsage } from './services/llmBudget.js';
 import { scoreMissedOvers } from './services/predictions.js';
 import {
   ensureDemoMatch,
@@ -17,6 +18,7 @@ const PORT = process.env.PORT || 3000;
 async function start() {
   await initSchema();
   await ensureDemoMatch();
+  await loadTodayLlmUsage();
 
   const missedScored = await scoreMissedOvers();
   if (missedScored > 0) {
