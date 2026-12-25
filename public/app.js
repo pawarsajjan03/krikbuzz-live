@@ -20,6 +20,7 @@
     speakAnswers: false,
     listening: false,
     recognition: null,
+    offlineMode: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -254,11 +255,88 @@
     if (state.token && changedPeriod) loadPredictionState();
   }
 
+  function saveSnapshot(matchesData, ballsData) {
+    try {
+      if (matchesData) localStorage.setItem('krikbuzz_saved_matches', JSON.stringify(matchesData));
+      if (ballsData) localStorage.setItem('krikbuzz_saved_balls', JSON.stringify(ballsData));
+      localStorage.setItem('krikbuzz_saved_at', new Date().toISOString());
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+
+  function loadSnapshot() {
+    try {
+      const m = localStorage.getItem('krikbuzz_saved_matches');
+      const b = localStorage.getItem('krikbuzz_saved_balls');
+      const at = localStorage.getItem('krikbuzz_saved_at');
+      return {
+        matchesData: m ? JSON.parse(m) : null,
+        ballsData: b ? JSON.parse(b) : null,
+        savedAt: at || null,
+      };
+    } catch {
+      return { matchesData: null, ballsData: null, savedAt: null };
+    }
+  }
+
+  function setOfflineMode(isOffline, savedAt = null) {
+    state.offlineMode = isOffline;
+    const banner = $('offline-banner');
+
+    if (isOffline) {
+      const timeLabel = savedAt
+        ? new Date(savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : null;
+      banner.textContent = timeLabel
+        ? `Offline. Showing saved scores from ${timeLabel}`
+        : 'Offline. Reconnecting...';
+      banner.classList.remove('hidden');
+      setStatus('Offline', 'status-offline', true);
+    } else {
+      banner.textContent = 'You are offline. Reconnecting...';
+      banner.classList.add('hidden');
+    }
+
+    // Disable interactive write/AI forms while offline
+    $('pred-submit').disabled = isOffline || Boolean(state.nextPred?.prediction) || !state.selectedBucket;
+    document.querySelectorAll('.bucket-tile').forEach((t) => {
+      t.disabled = isOffline || Boolean(state.nextPred?.prediction);
+    });
+    $('chat-input').disabled = isOffline;
+    $('chat-submit').disabled = isOffline;
+    $('ask-input').disabled = isOffline;
+    $('ask-submit').disabled = isOffline;
+
+    if (isOffline) {
+      const fb = $('pred-feedback');
+      fb.textContent = 'Offline — predictions resume when back online.';
+      fb.className = 'inline-msg msg-error-bg';
+      const cfb = $('chat-feedback');
+      cfb.textContent = 'Offline — chat resumes when back online.';
+      cfb.classList.remove('hidden');
+    } else {
+      const cfb = $('chat-feedback');
+      if (cfb.textContent.startsWith('Offline')) cfb.classList.add('hidden');
+      const fb = $('pred-feedback');
+      if (fb.textContent.startsWith('Offline')) fb.classList.add('hidden');
+    }
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Non-fatal
+      });
+    }
+  }
+
   async function fetchServerScore() {
     try {
       const res = await fetch('/api/matches');
       if (!res.ok) return;
       const data = await res.json();
+      saveSnapshot(data, null);
       const match = (data.matches || []).find((m) => m.id === MATCH_ID);
       if (match && match.score) {
         applyServerScore({
@@ -380,6 +458,7 @@
       if (!matchesRes.ok || !ballsRes.ok) throw new Error('Load failed');
 
       const [matchesData, ballsData] = await Promise.all([matchesRes.json(), ballsRes.json()]);
+      saveSnapshot(matchesData, ballsData);
       const match = (matchesData.matches || []).find((m) => m.id === MATCH_ID);
       if (match && match.score) {
         applyServerScore({
@@ -401,11 +480,33 @@
       }
 
       renderScoreboard(false);
+      setOfflineMode(false);
       connectWebSocket();
     } catch {
+      const snap = loadSnapshot();
       $('match-loading').classList.add('hidden');
       $('feed-loading').classList.add('hidden');
-      $('match-error').classList.remove('hidden');
+
+      if (snap.matchesData || snap.ballsData) {
+        const match = (snap.matchesData?.matches || []).find((m) => m.id === MATCH_ID);
+        if (match && match.score) {
+          applyServerScore({
+            ...match.score,
+            cycle: match.currentCycle ?? match.score.cycle ?? 1,
+            innings: match.currentInnings ?? match.score.innings ?? 1,
+            over: match.currentOver ?? match.score.over ?? 0,
+          });
+        }
+        $('scoreboard-box').classList.remove('hidden');
+        for (const ball of snap.ballsData?.balls || []) {
+          appendBallIncremental(ball, false);
+        }
+        renderScoreboard(false);
+        setOfflineMode(true, snap.savedAt);
+        connectWebSocket();
+      } else {
+        $('match-error').classList.remove('hidden');
+      }
     }
   }
 
@@ -419,6 +520,7 @@
 
     ws.addEventListener('open', () => {
       state.reconnectAttempt = 0;
+      setOfflineMode(false);
       setStatus('Live', 'status-live', false);
       fetchServerScore();
     });
@@ -918,10 +1020,22 @@
   $('lb-retry').addEventListener('click', loadLeaderboard);
   $('chat-retry').addEventListener('click', loadChat);
 
+  window.addEventListener('offline', () => {
+    const snap = loadSnapshot();
+    setOfflineMode(true, snap.savedAt);
+  });
+
+  window.addEventListener('online', () => {
+    setOfflineMode(false);
+    connectWebSocket();
+    fetchServerScore();
+  });
+
   // Boot
   initTheme();
   switchTab('match');
   setupVoiceAsk();
+  registerServiceWorker();
   loadAuth();
   updateAuthUI();
   loadInitialMatch();

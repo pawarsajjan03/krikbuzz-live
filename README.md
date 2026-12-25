@@ -150,7 +150,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 | **G1** Redis / 2 WS instances | Not done | Single-process in-memory `EventEmitter` and WS client map only; no Redis pub/sub or multi-instance setup. |
 | **G2** AI innings summary | Done | Generates 3 grounded highlights in background (`innings_summaries`, unique per cycle/innings, 8s timeout, guardrails + template fallback), served at `/summaries` and broadcast via WS `type: "summary"`. |
 | **Bonus** Push notifications | Not done | No Web Push / service worker wicket notifications. |
-| **Bonus** Offline PWA | Not done | No manifest or service worker for offline scorecard caching. |
+| **Bonus** Offline PWA | Done | Installable `manifest.webmanifest` + `/sw.js` (versioned static shell cache, network-first HTML, never caches `/api` or `/ws`) and offline scorecard from `localStorage`. |
 | **Bonus** Voice "Ask the match" | Done | Built-in Web Speech API microphone button (shown only if supported), listening state, error handling, and optional `speechSynthesis` read-aloud toggle (off by default). |
 
 ---
