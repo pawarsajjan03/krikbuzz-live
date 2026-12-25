@@ -284,6 +284,9 @@
               </svg>
               Ask the Match
             </h2>
+            <button type="button" id="ask-speak-toggle" class="btn btn-secondary btn-sm hidden" aria-pressed="false" aria-label="Read answers aloud">
+              Speak off
+            </button>
           </div>
 
           <div class="ask-chips" aria-label="Example questions">
@@ -296,9 +299,17 @@
             <label for="ask-input" class="sr-only">Ask a question about the match</label>
             <div class="chat-bar">
               <input id="ask-input" type="text" maxlength="300" placeholder="Ask about scores, batters, bowlers..." required />
+              <button type="button" id="ask-mic-btn" class="icon-btn hidden" aria-label="Ask by voice" title="Ask by voice">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke-linecap="round" />
+                </svg>
+              </button>
               <button type="submit" id="ask-submit" class="btn btn-primary btn-sm">Ask</button>
             </div>
           </form>
+
+          <p id="ask-voice-status" class="muted hidden" role="status"></p>
 
           <div id="ask-loading" class="dots-loader hidden" role="status" aria-label="Thinking">
             <span></span><span></span><span></span>

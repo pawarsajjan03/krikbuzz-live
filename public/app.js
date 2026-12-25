@@ -17,6 +17,9 @@
     nextPred: null,
     bannerTimer: null,
     lastAskQuestion: '',
+    speakAnswers: false,
+    listening: false,
+    recognition: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -650,11 +653,98 @@
       card.classList.toggle('is-refusal', isRefusal);
       $('ask-answer').textContent = data.answer;
       card.classList.remove('hidden');
+
+      if (state.speakAnswers && 'speechSynthesis' in window && data.answer) {
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(data.answer));
+        } catch {
+          // Ignore speech synthesis errors
+        }
+      }
     } catch {
       $('ask-loading').classList.add('hidden');
       $('ask-error-text').textContent = 'Network error. Please retry.';
       $('ask-error').classList.remove('hidden');
     }
+  }
+
+  function setupVoiceAsk() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = $('ask-mic-btn');
+    const voiceStatus = $('ask-voice-status');
+    const speakToggle = $('ask-speak-toggle');
+
+    if ('speechSynthesis' in window) {
+      speakToggle.classList.remove('hidden');
+      speakToggle.addEventListener('click', () => {
+        state.speakAnswers = !state.speakAnswers;
+        speakToggle.setAttribute('aria-pressed', String(state.speakAnswers));
+        speakToggle.textContent = state.speakAnswers ? 'Speak on' : 'Speak off';
+        if (!state.speakAnswers) {
+          try { window.speechSynthesis.cancel(); } catch {}
+        }
+      });
+    }
+
+    if (!SpeechRec) return;
+
+    micBtn.classList.remove('hidden');
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    state.recognition = rec;
+
+    const setListening = (active, statusText = '') => {
+      state.listening = active;
+      micBtn.classList.toggle('is-listening', active);
+      micBtn.setAttribute('aria-label', active ? 'Stop listening' : 'Ask by voice');
+      if (statusText) {
+        voiceStatus.textContent = statusText;
+        voiceStatus.classList.remove('hidden');
+      } else {
+        voiceStatus.classList.add('hidden');
+      }
+    };
+
+    rec.addEventListener('start', () => setListening(true, 'Listening...'));
+    rec.addEventListener('end', () => {
+      if (state.listening) setListening(false, '');
+    });
+    rec.addEventListener('result', (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      setListening(false, '');
+      if (transcript) {
+        $('ask-input').value = transcript;
+        sendAsk(transcript);
+      } else {
+        setListening(false, 'No speech detected. Try again.');
+      }
+    });
+    rec.addEventListener('error', (event) => {
+      const code = event.error;
+      const msg =
+        code === 'not-allowed' || code === 'service-not-allowed'
+          ? 'Microphone permission denied. Allow mic access in your browser settings.'
+          : code === 'no-speech'
+            ? 'No speech heard. Tap the mic and try again.'
+            : 'Voice input failed. You can type your question instead.';
+      setListening(false, msg);
+    });
+
+    micBtn.addEventListener('click', () => {
+      if (state.listening) {
+        try { rec.stop(); } catch {}
+        setListening(false, '');
+        return;
+      }
+      try {
+        rec.start();
+      } catch {
+        setListening(false, 'Could not start microphone. Try again.');
+      }
+    });
   }
 
   // Wire events
@@ -831,6 +921,7 @@
   // Boot
   initTheme();
   switchTab('match');
+  setupVoiceAsk();
   loadAuth();
   updateAuthUI();
   loadInitialMatch();
