@@ -52,6 +52,19 @@ Krikbuzz Live is a mobile-first, real-time cricket match centre. An always-live 
 
 ---
 
+## Verify the Live Link
+
+Run the required-contract check against localhost or the deployed Render URL:
+
+```bash
+npm run check:live
+npm run check:live -- https://krikbuzz-live-psdl.onrender.com
+```
+
+The script checks health, auth, matches, ball replay (`GET` and `WS`), predictions, leaderboard, chat rate limit/moderation, Ask the match, and admin-only `/simulate`, prints `PASS` or `FAIL` for each item, never prints tokens or passwords, and deletes its temporary `@test.invalid` user afterward.
+
+---
+
 ## Test Logins
 
 These are throwaway demo accounts created by `npm run seed:judges` (not personal accounts). Run `npm run seed:judges` against your database before using them:

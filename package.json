@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seed-admin.js",
     "seed:judges": "node scripts/seed-judges.js",
+    "check:live": "node scripts/contract-check.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
