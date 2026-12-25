@@ -74,6 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_match_created
   ON chat_messages (match_id, created_at DESC);
 
 UPDATE matches m
-SET last_seq = COALESCE((SELECT MAX(seq) FROM balls b WHERE b.match_id = m.id), 0)
-WHERE m.last_seq = 0
-  AND EXISTS (SELECT 1 FROM balls b WHERE b.match_id = m.id);
+SET last_seq = GREATEST(
+  m.last_seq,
+  COALESCE((SELECT MAX(seq) FROM balls b WHERE b.match_id = m.id), 0)
+);

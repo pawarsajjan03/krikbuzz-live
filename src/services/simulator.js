@@ -87,7 +87,13 @@ export async function generateNextBall(matchId) {
     }
 
     const match = matchRes.rows[0];
-    const nextSeq = (match.last_seq ?? 0) + 1;
+    const seqRes = await client.query(
+      `SELECT GREATEST($2::int, COALESCE(MAX(seq), 0)::int) + 1 AS next_seq
+       FROM balls
+       WHERE match_id = $1`,
+      [matchId, match.last_seq ?? 0]
+    );
+    const nextSeq = seqRes.rows[0].next_seq;
 
     // Continue from the newest saved ball so restarts never accidentally start a new cycle
     const latestRes = await client.query(
@@ -224,15 +230,31 @@ export function startSimulator(intervalMs = 2500) {
     return;
   }
 
+  let consecutiveFailures = 0;
+  let backoffUntil = 0;
+
   simulatorTimer = setInterval(async () => {
     if (isTickRunning) {
+      return;
+    }
+    if (Date.now() < backoffUntil) {
       return;
     }
     isTickRunning = true;
     try {
       await generateNextBall('demo');
+      consecutiveFailures = 0;
     } catch (err) {
-      console.error('Simulator tick failed:', err.message);
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 5) {
+        console.error(
+          `Simulator paused for 30s after ${consecutiveFailures} consecutive failures: ${err.message}`
+        );
+        backoffUntil = Date.now() + 30_000;
+        consecutiveFailures = 0;
+      } else {
+        console.error('Simulator tick failed:', err.message);
+      }
     } finally {
       isTickRunning = false;
     }

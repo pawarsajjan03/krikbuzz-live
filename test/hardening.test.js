@@ -125,4 +125,28 @@ describe('Hardening: missed over scoring & monotonic last_seq', () => {
     const nextBall = await generateNextBall(matchId);
     assert.equal(nextBall.seq, 51);
   });
+
+  it('self-heals when matches.last_seq falls below MAX(balls.seq)', async () => {
+    const pool = getPool();
+    const b1 = await generateNextBall(matchId); // seq 52
+    assert.equal(b1.seq, 52);
+
+    // Simulate stale counter reset below existing MAX(seq)
+    await pool.query('UPDATE matches SET last_seq = 0 WHERE id = $1', [matchId]);
+
+    const healed = await generateNextBall(matchId);
+    assert.equal(healed.seq, 53);
+
+    const matchRes = await pool.query('SELECT last_seq FROM matches WHERE id = $1', [matchId]);
+    assert.equal(matchRes.rows[0].last_seq, 53);
+  });
+
+  it('assigns unique gap-free seq when two simulator ticks run concurrently', async () => {
+    const [a, b] = await Promise.all([
+      generateNextBall(matchId),
+      generateNextBall(matchId),
+    ]);
+    const seqs = [a.seq, b.seq].sort((x, y) => x - y);
+    assert.deepEqual(seqs, [54, 55]);
+  });
 });
