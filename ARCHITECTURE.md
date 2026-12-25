@@ -72,7 +72,7 @@ Schema lives in [src/db/schema.sql](./src/db/schema.sql) and runs idempotently o
 - **`chat_messages`**: `id` (UUID PK), `match_id` (FK -> `matches`), `user_id` (FK -> `users`), `text`, `created_at`, indexed on `(match_id, created_at DESC)`.
 - **`innings_summaries`**: `id` (UUID PK), `match_id` (FK -> `matches`), `cycle`, `innings`, `text` (JSON string of 3 highlight lines), `created_at`, **`UNIQUE (match_id, cycle, innings)`** so each completed innings gets exactly one summary.
 
-**Single source of truth (`src/services/matchState.js`):** `getCurrentState(matchId)` always derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). `GET /api/matches`, predictions, and `/ask` all read from `getCurrentState()`, while live WebSocket `"score"` broadcasts emit the exact same `computeScoreboard()` calculation.
+**Single source of truth (`src/services/matchState.js` & `src/services/scoreboard.js`):** `getCurrentState(matchId)` derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). `GET /api/matches`, `GET /api/matches/:id/scorecard` (`computeScorecard()` reuses `computeScoreboard()`), predictions, and `/ask` all share this logic.
 
 ---
 

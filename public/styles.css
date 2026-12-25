@@ -459,6 +459,213 @@ h2 {
   to { transform: scale(1); opacity: 1; }
 }
 
+.match-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+@media (max-width: 767px) {
+  .match-tabs {
+    position: sticky;
+    top: 64px;
+    z-index: 20;
+  }
+}
+.match-tab {
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.match-tab[aria-selected="true"] {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.match-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.perf-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 520px) {
+  .perf-grid { grid-template-columns: 1fr 1fr; }
+}
+.perf-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.perf-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(34, 197, 94, 0.16);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.perf-avatar-bowl {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--blue);
+}
+.perf-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.perf-role {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.sc-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 340px;
+}
+.sc-table caption {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.sc-table th,
+.sc-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.sc-table th.num,
+.sc-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.sc-table th:first-child,
+.sc-table td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.sc-table tbody tr:nth-child(even) td {
+  background: var(--surface-2);
+}
+.sc-table tbody tr.is-striker td {
+  background: rgba(34, 197, 94, 0.1);
+}
+.batter-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.batter-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.striker-icon {
+  color: var(--accent);
+  font-size: 12px;
+}
+.dismissal-txt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.dismissal-txt.is-not-out {
+  color: var(--accent);
+  font-weight: 600;
+}
+.sc-totals {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sc-total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.sc-total-row:last-child { border-bottom: none; }
+.sc-total-bold {
+  font-weight: 800;
+  background: var(--surface-2);
+}
+.sc-fow-wrap { padding-top: 2px; }
+.sc-fow {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.filter-chip {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.filter-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
 .summary-list {
   margin: 0;
   padding-left: 18px;

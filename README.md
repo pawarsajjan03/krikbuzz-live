@@ -114,7 +114,9 @@ All authenticated routes expect `Authorization: Bearer <token>`.
 | `POST /api/auth/login` | Public | `{ email, password }` | `200 { token, user }` (`400` invalid, `401` wrong login) |
 | `GET /api/matches` | Public | — | `200 { matches: [{ id, title, status, currentCycle, currentInnings, currentOver, score }] }` |
 | `GET /api/matches/:id/balls` | Public | `?since=<seq>` (default `0`), optional `&last=<N>` (max `200`) | `200 { balls: [...] }` in ascending `seq` order (`404` unknown match) |
+| `GET /api/matches/:id/scorecard` | Public | optional `?innings=<1\|2>&cycle=<N>` | `200 { matchId, cycle, innings, complete, total, batting, bowling, extras, fallOfWickets, currentOver }` (1s cache) |
 | `GET /api/matches/:id/summaries` | Public | `?limit=3` (max `20`) | `200 { summaries: [{ cycle, innings, highlights, createdAt }] }` (`404` unknown match) |
+| `GET /api/admin/llm-status` | Admin | — | `200 { day, callsToday, limits, breakerOpen, breakerUntil, lastErrorStatus }` (no secrets) |
 | `POST /api/matches/:id/simulate` | Admin | — | `200 { status: "ok", ball }` (`401` no token, `403` fan, `404` unknown match) |
 | `POST /api/matches/:id/predictions` | User | `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`) | `201 { prediction }` (`400` locked/invalid, `409` duplicate or no more overs) |
 | `GET /api/matches/:id/predictions/next` | User | — | `200 { innings, over, cycle, locked: false, prediction }` or `{ available: false, reason: "innings_ending" }` |
@@ -145,7 +147,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 | Area | Status | Honest Summary |
 |---|---|---|
 | **M1** Auth & roles | Done | Signup/login with `bcryptjs` + JWT Bearer tokens; `fan`/`admin` enforced server-side (`401`/`403`). |
-| **M2** Live feed & simulator | Done | Always-live `demo` match (2.5s tick, `MAX_OVERS = 20`, infinite cycles), monotonic `last_seq` with `GREATEST(...) + 1` self-healing, legal-ball scoreboard. |
+| **M2** Live feed & simulator | Done | Always-live `demo` match (2.5s tick, `MAX_OVERS = 20`, infinite cycles), monotonic `last_seq` with `GREATEST(...) + 1` self-healing, legal-ball scoreboard, and full batting/bowling `/scorecard`. |
 | **M3** Realtime & replay | Done | `/ws` hub with batched replay (`500` rows/batch), live-event buffering during replay, dedupe, ping/pong heartbeat, and 50-client load test script. |
 | **M4** Predictions & leaderboard | Done | Cycle-aware unique rule, `FOR UPDATE` lock check, last-over `409` guard, idempotent `10`/`3`/`0` scoring (including wides/no-balls), startup `scoreMissedOvers()`, live WS leaderboard. |
 | **M5** Fan chat | Done | Realtime WS chat, 5 msgs / 10s sliding-window rate limit (`429`), two-layer local + Gemini moderation (`422`), `textContent`-only UI rendering. |

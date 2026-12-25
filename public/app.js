@@ -21,6 +21,11 @@
     listening: false,
     recognition: null,
     offlineMode: false,
+    matchTab: 'summary',
+    scInnings: null,
+    lastScFetch: 0,
+    scTimer: null,
+    commentaryFilter: 'all',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -351,6 +356,192 @@
     }
   }
 
+  // Match sub-tabs (Summary / Scorecard / Commentary) with arrow-key support
+  function switchMatchTab(target) {
+    state.matchTab = target;
+    document.querySelectorAll('.match-tab').forEach((btn) => {
+      const selected = btn.dataset.matchTab === target;
+      btn.setAttribute('aria-selected', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+    });
+    document.querySelectorAll('.match-subpanel').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.id !== `mpanel-${target}`);
+    });
+    if (target === 'scorecard') {
+      loadScorecard({ innings: state.scInnings ?? state.score?.innings ?? 1 });
+    }
+  }
+
+  function renderTopPerformers(data) {
+    $('perf-loading').classList.add('hidden');
+    if (!data || (!data.batting?.length && !data.bowling?.length)) {
+      $('perf-grid').classList.add('hidden');
+      $('perf-empty').classList.remove('hidden');
+      return;
+    }
+    $('perf-empty').classList.add('hidden');
+    $('perf-scope').textContent = `Innings ${data.innings} · Cycle ${data.cycle}`;
+
+    const bestBat = [...(data.batting || [])].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
+    const bestBowl = [...(data.bowling || [])].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+
+    if (bestBat) {
+      $('perf-bat-avatar').textContent = initials(bestBat.name);
+      $('perf-bat-name').textContent = bestBat.name;
+      $('perf-bat-stat').textContent = `${bestBat.runs} (${bestBat.balls}b)`;
+    }
+    if (bestBowl) {
+      $('perf-bowl-avatar').textContent = initials(bestBowl.name);
+      $('perf-bowl-name').textContent = bestBowl.name;
+      $('perf-bowl-stat').textContent = `${bestBowl.wickets}/${bestBowl.runs} (${bestBowl.overs})`;
+    }
+    $('perf-grid').classList.remove('hidden');
+  }
+
+  function createBatSvg() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '12');
+    svg.setAttribute('height', '12');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M3 13l7.5-7.5M9.5 4.5l2-2 2 2-2 2');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('fill', 'none');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function renderScorecard(data) {
+    $('sc-loading').classList.add('hidden');
+    $('sc-error').classList.add('hidden');
+
+    $('sc-inn-1').setAttribute('aria-pressed', String(data.innings === 1));
+    $('sc-inn-2').setAttribute('aria-pressed', String(data.innings === 2));
+
+    if (!data.batting || data.batting.length === 0) {
+      $('sc-content').classList.add('hidden');
+      $('sc-empty').classList.remove('hidden');
+      return;
+    }
+
+    $('sc-empty').classList.add('hidden');
+    $('sc-content').classList.remove('hidden');
+
+    const lastBall = data.currentOver?.length ? data.currentOver[data.currentOver.length - 1] : null;
+    const strikerName = !data.complete && lastBall ? lastBall.batsman : null;
+
+    const batBody = $('sc-batting-body');
+    batBody.textContent = '';
+    for (const b of data.batting) {
+      const tr = el('tr', b.name === strikerName && !b.out ? 'is-striker' : '');
+      const nameTd = el('td');
+      const wrap = el('div', 'batter-cell');
+      const nameRow = el('span', 'batter-name-row');
+      nameRow.appendChild(document.createTextNode(b.name));
+      if (b.name === strikerName && !b.out) {
+        const ic = el('span', 'striker-icon');
+        ic.appendChild(createBatSvg());
+        nameRow.appendChild(ic);
+      }
+      const dism = el('span', `dismissal-txt${b.out ? '' : ' is-not-out'}`, b.dismissal);
+      wrap.append(nameRow, dism);
+      nameTd.appendChild(wrap);
+
+      tr.append(
+        nameTd,
+        el('td', 'num tabular', b.runs),
+        el('td', 'num tabular', b.balls),
+        el('td', 'num tabular', b.fours),
+        el('td', 'num tabular', b.sixes),
+        el('td', 'num tabular', Number(b.strikeRate || 0).toFixed(2))
+      );
+      batBody.appendChild(tr);
+    }
+
+    $('sc-extras').textContent = `${data.extras.total} (Wd ${data.extras.wides}, Nb ${data.extras.noBalls})`;
+    $('sc-total').textContent = `${data.total.runs}/${data.total.wickets} (${data.total.overs} ov, RR ${Number(data.total.runRate || 0).toFixed(2)})`;
+
+    const bowlBody = $('sc-bowling-body');
+    bowlBody.textContent = '';
+    for (const bw of data.bowling) {
+      const tr = el('tr');
+      tr.append(
+        el('td', '', bw.name),
+        el('td', 'num tabular', bw.overs),
+        el('td', 'num tabular', bw.runs),
+        el('td', 'num tabular', bw.wickets),
+        el('td', 'num tabular', Number(bw.economy || 0).toFixed(2))
+      );
+      bowlBody.appendChild(tr);
+    }
+
+    if (data.fallOfWickets && data.fallOfWickets.length > 0) {
+      $('sc-fow-wrap').classList.remove('hidden');
+      $('sc-fow').textContent = data.fallOfWickets
+        .map((f) => `${f.wicket}-${f.runs} (${f.batsman}, ${f.over})`)
+        .join('  •  ');
+    } else {
+      $('sc-fow-wrap').classList.add('hidden');
+    }
+  }
+
+  async function loadScorecard({ innings = null, cycle = null, silent = false } = {}) {
+    if (!silent) {
+      $('sc-loading').classList.remove('hidden');
+      $('sc-error').classList.add('hidden');
+    }
+    const qs = new URLSearchParams();
+    if (innings) qs.set('innings', String(innings));
+    if (cycle) qs.set('cycle', String(cycle));
+    const url = `/api/matches/${MATCH_ID}/scorecard${qs.toString() ? `?${qs}` : ''}`;
+
+    try {
+      state.lastScFetch = Date.now();
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed');
+      const data = await res.json();
+      if (!innings || innings === state.score?.innings) {
+        renderTopPerformers(data);
+      }
+      renderScorecard(data);
+    } catch {
+      if (!silent) {
+        $('sc-loading').classList.add('hidden');
+        $('perf-loading').classList.add('hidden');
+        $('sc-content').classList.add('hidden');
+        $('sc-error').classList.remove('hidden');
+      }
+    }
+  }
+
+  function scheduleScorecardRefresh() {
+    const elapsed = Date.now() - state.lastScFetch;
+    const wait = Math.max(0, 2000 - elapsed);
+    if (state.scTimer) return;
+    state.scTimer = setTimeout(() => {
+      state.scTimer = null;
+      loadScorecard({ innings: state.scInnings, silent: true });
+    }, wait);
+  }
+
+  function matchesFilter(node, filter) {
+    if (filter === 'all') return true;
+    return node.dataset.event === filter;
+  }
+
+  function applyCommentaryFilter(filter) {
+    state.commentaryFilter = filter;
+    document.querySelectorAll('.filter-chip').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));
+    });
+    document.querySelectorAll('#ball-feed .ball-card').forEach((node) => {
+      node.classList.toggle('hidden', !matchesFilter(node, filter));
+    });
+  }
+
   function renderSummary(summary) {
     if (!summary || !Array.isArray(summary.highlights) || summary.highlights.length === 0) {
       return;
@@ -387,6 +578,16 @@
 
     const li = el('li', `ball-card${evCls}${isNew ? ' is-new' : ''}`);
     li.dataset.seq = String(ball.seq);
+    li.dataset.event = ball.isWicket
+      ? 'wickets'
+      : ball.isLegal && ball.runs === 4
+        ? 'fours'
+        : ball.isLegal && ball.runs === 6
+          ? 'sixes'
+          : 'other';
+    if (!matchesFilter(li, state.commentaryFilter)) {
+      li.classList.add('hidden');
+    }
 
     const top = el('div', 'ball-top');
     const meta = el('div', 'ball-meta');
@@ -530,6 +731,7 @@
       setOfflineMode(false);
       setStatus('Live', 'status-live', false);
       fetchServerScore();
+      loadScorecard({ innings: state.scInnings, silent: true });
       if (state.token) loadPredictionState();
     });
 
@@ -541,6 +743,7 @@
         appendBallIncremental(msg, true);
       } else if (msg.type === 'score') {
         applyServerScore(msg);
+        scheduleScorecardRefresh();
       } else if (msg.type === 'commentary') {
         const node = document.querySelector(`#ball-feed [data-seq="${msg.seq}"] .ball-commentary`);
         if (node) {
@@ -1050,8 +1253,33 @@
   $('ask-retry').addEventListener('click', () => sendAsk(state.lastAskQuestion));
 
   $('match-retry').addEventListener('click', loadInitialMatch);
+  $('sc-retry').addEventListener('click', () => loadScorecard({ innings: state.scInnings }));
   $('lb-retry').addEventListener('click', loadLeaderboard);
   $('chat-retry').addEventListener('click', loadChat);
+
+  const matchTabs = [...document.querySelectorAll('.match-tab')];
+  matchTabs.forEach((btn, idx) => {
+    btn.addEventListener('click', () => switchMatchTab(btn.dataset.matchTab));
+    btn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + matchTabs.length) % matchTabs.length;
+      matchTabs[nextIdx].focus();
+      switchMatchTab(matchTabs[nextIdx].dataset.matchTab);
+    });
+  });
+
+  document.querySelectorAll('[data-sc-innings]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inn = Number(btn.dataset.scInnings);
+      state.scInnings = inn;
+      loadScorecard({ innings: inn });
+    });
+  });
+
+  document.querySelectorAll('.filter-chip').forEach((chip) => {
+    chip.addEventListener('click', () => applyCommentaryFilter(chip.dataset.filter));
+  });
 
   window.addEventListener('offline', () => {
     const snap = loadSnapshot();
@@ -1072,6 +1300,7 @@
   loadAuth();
   updateAuthUI();
   loadInitialMatch();
+  loadScorecard({ silent: true });
   loadLatestSummary();
   loadLeaderboard();
   loadChat();

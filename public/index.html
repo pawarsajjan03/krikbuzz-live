@@ -116,41 +116,167 @@
         </div>
       </section>
 
-      <section id="summary-card" class="card hidden" aria-labelledby="summary-heading">
-        <div class="card-head">
-          <h2 id="summary-heading" class="heading-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="var(--gold)" aria-hidden="true">
-              <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+      <nav class="match-tabs" role="tablist" aria-label="Match views">
+        <button type="button" class="match-tab" role="tab" id="mtab-summary" data-match-tab="summary" aria-selected="true" aria-controls="mpanel-summary">Summary</button>
+        <button type="button" class="match-tab" role="tab" id="mtab-scorecard" data-match-tab="scorecard" aria-selected="false" aria-controls="mpanel-scorecard" tabindex="-1">Scorecard</button>
+        <button type="button" class="match-tab" role="tab" id="mtab-commentary" data-match-tab="commentary" aria-selected="false" aria-controls="mpanel-commentary" tabindex="-1">Commentary</button>
+      </nav>
+
+      <!-- Match Tab: Summary -->
+      <div id="mpanel-summary" class="match-subpanel" role="tabpanel" aria-labelledby="mtab-summary">
+        <section class="card" aria-labelledby="performers-heading">
+          <div class="card-head">
+            <h2 id="performers-heading">Top Performers</h2>
+            <span id="perf-scope" class="muted">Current innings</span>
+          </div>
+          <div id="perf-loading" class="skeleton-wrap">
+            <div class="skeleton sk-row"></div>
+            <div class="skeleton sk-row"></div>
+          </div>
+          <p id="perf-empty" class="muted hidden">Waiting for batting and bowling stats...</p>
+          <div id="perf-grid" class="perf-grid hidden">
+            <div class="perf-item">
+              <span class="perf-avatar" id="perf-bat-avatar">--</span>
+              <div class="perf-info">
+                <span class="perf-role">Best Batter</span>
+                <strong id="perf-bat-name">-</strong>
+                <span id="perf-bat-stat" class="muted tabular">-</span>
+              </div>
+            </div>
+            <div class="perf-item">
+              <span class="perf-avatar perf-avatar-bowl" id="perf-bowl-avatar">--</span>
+              <div class="perf-info">
+                <span class="perf-role">Best Bowler</span>
+                <strong id="perf-bowl-name">-</strong>
+                <span id="perf-bowl-stat" class="muted tabular">-</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="summary-card" class="card hidden" aria-labelledby="summary-heading">
+          <div class="card-head">
+            <h2 id="summary-heading" class="heading-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="var(--gold)" aria-hidden="true">
+                <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+              </svg>
+              Innings Summary
+            </h2>
+            <span id="summary-scope" class="hint-pill tabular"></span>
+          </div>
+          <ul id="summary-list" class="summary-list"></ul>
+        </section>
+      </div>
+
+      <!-- Match Tab: Scorecard -->
+      <div id="mpanel-scorecard" class="match-subpanel hidden" role="tabpanel" aria-labelledby="mtab-scorecard">
+        <section class="card" aria-labelledby="sc-heading">
+          <div class="card-head">
+            <h2 id="sc-heading">Scorecard</h2>
+            <div class="tab-group" role="group" aria-label="Choose innings">
+              <button type="button" id="sc-inn-1" class="btn btn-secondary btn-sm" data-sc-innings="1" aria-pressed="true">Innings 1</button>
+              <button type="button" id="sc-inn-2" class="btn btn-secondary btn-sm" data-sc-innings="2" aria-pressed="false">Innings 2</button>
+            </div>
+          </div>
+
+          <div id="sc-loading" class="skeleton-wrap">
+            <div class="skeleton sk-row"></div>
+            <div class="skeleton sk-item"></div>
+            <div class="skeleton sk-row"></div>
+          </div>
+
+          <div id="sc-error" class="state-box hidden">
+            <p class="msg-error">Could not load scorecard.</p>
+            <button type="button" id="sc-retry" class="btn btn-secondary btn-sm">Retry</button>
+          </div>
+
+          <p id="sc-empty" class="empty-state compact hidden">No balls bowled in this innings yet.</p>
+
+          <div id="sc-content" class="sc-content hidden">
+            <div class="table-scroll">
+              <table class="sc-table">
+                <caption>Batting</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Batter</th>
+                    <th scope="col" class="num">R</th>
+                    <th scope="col" class="num">B</th>
+                    <th scope="col" class="num">4s</th>
+                    <th scope="col" class="num">6s</th>
+                    <th scope="col" class="num">SR</th>
+                  </tr>
+                </thead>
+                <tbody id="sc-batting-body"></tbody>
+              </table>
+            </div>
+
+            <div class="sc-totals">
+              <div class="sc-total-row">
+                <span>Extras</span>
+                <span id="sc-extras" class="tabular">0 (Wd 0, Nb 0)</span>
+              </div>
+              <div class="sc-total-row sc-total-bold">
+                <span>Total</span>
+                <span id="sc-total" class="tabular">0/0 (0.0 ov, RR 0.00)</span>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="sc-table">
+                <caption>Bowling</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Bowler</th>
+                    <th scope="col" class="num">O</th>
+                    <th scope="col" class="num">R</th>
+                    <th scope="col" class="num">W</th>
+                    <th scope="col" class="num">Econ</th>
+                  </tr>
+                </thead>
+                <tbody id="sc-bowling-body"></tbody>
+              </table>
+            </div>
+
+            <div id="sc-fow-wrap" class="sc-fow-wrap hidden">
+              <h3 class="sub-heading">Fall of Wickets</h3>
+              <p id="sc-fow" class="sc-fow tabular"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Match Tab: Commentary -->
+      <div id="mpanel-commentary" class="match-subpanel hidden" role="tabpanel" aria-labelledby="mtab-commentary">
+        <section class="card" aria-labelledby="feed-heading">
+          <div class="card-head">
+            <h2 id="feed-heading">Ball-by-Ball</h2>
+            <span class="muted">Newest first</span>
+          </div>
+
+          <div class="filter-chips" role="group" aria-label="Filter commentary">
+            <button type="button" class="filter-chip" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="filter-chip" data-filter="wickets" aria-pressed="false">Wickets</button>
+            <button type="button" class="filter-chip" data-filter="fours" aria-pressed="false">Fours</button>
+            <button type="button" class="filter-chip" data-filter="sixes" aria-pressed="false">Sixes</button>
+          </div>
+
+          <div id="feed-loading" class="skeleton-wrap">
+            <div class="skeleton sk-item"></div>
+            <div class="skeleton sk-item"></div>
+            <div class="skeleton sk-item"></div>
+          </div>
+
+          <div id="balls-empty" class="empty-state hidden">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="32" cy="32" r="22" opacity="0.4" />
+              <path d="M18 46L46 18" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" />
             </svg>
-            Innings Summary
-          </h2>
-          <span id="summary-scope" class="hint-pill tabular"></span>
-        </div>
-        <ul id="summary-list" class="summary-list"></ul>
-      </section>
+            <p>Waiting for the first delivery...</p>
+          </div>
 
-      <section class="card" aria-labelledby="feed-heading">
-        <div class="card-head">
-          <h2 id="feed-heading">Ball-by-Ball</h2>
-          <span class="muted">Newest first</span>
-        </div>
-
-        <div id="feed-loading" class="skeleton-wrap">
-          <div class="skeleton sk-item"></div>
-          <div class="skeleton sk-item"></div>
-          <div class="skeleton sk-item"></div>
-        </div>
-
-        <div id="balls-empty" class="empty-state hidden">
-          <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="32" cy="32" r="22" opacity="0.4" />
-            <path d="M18 46L46 18" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" />
-          </svg>
-          <p>Waiting for the first delivery...</p>
-        </div>
-
-        <ul id="ball-feed" class="ball-feed"></ul>
-      </section>
+          <ul id="ball-feed" class="ball-feed"></ul>
+        </section>
+      </div>
     </div>
 
     <!-- Right Column: Predict, Leaderboard, Chat, Ask -->

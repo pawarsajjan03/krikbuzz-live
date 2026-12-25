@@ -56,6 +56,7 @@ export function formatBall(row) {
     extras: row.extras,
     isLegal: row.is_legal,
     isWicket: row.is_wicket,
+    dismissedBatsman: row.dismissed_batsman ?? null,
     commentary: row.commentary,
     createdAt: row.created_at,
   };
@@ -151,12 +152,14 @@ export async function generateNextBall(matchId) {
     const batsman = BATTERS[nextSeq % BATTERS.length];
     const bowler = BOWLERS[over % BOWLERS.length];
 
+    const dismissedBatsman = outcome.isWicket ? batsman : null;
+
     const insertRes = await client.query(
       `INSERT INTO balls (
          match_id, seq, cycle, innings, over, ball_in_over,
-         batsman, bowler, runs, extras, is_legal, is_wicket, commentary
+         batsman, bowler, runs, extras, is_legal, is_wicket, dismissed_batsman, commentary
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL)
        RETURNING *`,
       [
         matchId,
@@ -171,6 +174,7 @@ export async function generateNextBall(matchId) {
         outcome.extras,
         outcome.isLegal,
         outcome.isWicket,
+        dismissedBatsman,
       ]
     );
 

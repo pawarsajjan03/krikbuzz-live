@@ -3,14 +3,20 @@ import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getCurrentState } from '../services/matchState.js';
+import { computeScorecard } from '../services/scoreboard.js';
 import { formatBall, generateNextBall } from '../services/simulator.js';
 import { getLatestSummaries } from '../services/summary.js';
 import { createTtlCache } from '../services/ttlCache.js';
 
 const router = Router();
 const matchesCache = createTtlCache(1000);
+const scorecardCache = createTtlCache(1000);
 
-matchEvents.on('ball', () => matchesCache.delete('matches'));
+matchEvents.on('ball', (ball) => {
+  matchesCache.delete('matches');
+  scorecardCache.delete(`${ball.matchId}:${ball.cycle ?? 1}:${ball.innings}`);
+  scorecardCache.delete(`${ball.matchId}:default`);
+});
 
 router.get('/', async (_req, res) => {
   const cached = matchesCache.get('matches');
@@ -102,6 +108,59 @@ router.get('/:id/balls', async (req, res) => {
     });
   } catch {
     return res.status(500).json({ error: 'Failed to load balls' });
+  }
+});
+
+router.get('/:id/scorecard', async (req, res) => {
+  const matchId = req.params.id;
+  const rawInnings = req.query.innings;
+  const rawCycle = req.query.cycle;
+
+  let requestedInnings = null;
+  if (rawInnings !== undefined) {
+    const parsed = Number(rawInnings);
+    if (!Number.isInteger(parsed) || (parsed !== 1 && parsed !== 2)) {
+      return res.status(400).json({ error: 'Innings must be 1 or 2' });
+    }
+    requestedInnings = parsed;
+  }
+
+  let requestedCycle = null;
+  if (rawCycle !== undefined) {
+    const parsed = Number(rawCycle);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      return res.status(400).json({ error: 'Cycle must be a positive integer' });
+    }
+    requestedCycle = parsed;
+  }
+
+  try {
+    const state = await getCurrentState(matchId);
+    if (!state) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const cycle = requestedCycle ?? state.cycle;
+    const innings = requestedInnings ?? state.innings;
+    const cacheKey = `${matchId}:${cycle}:${innings}`;
+    const cached = scorecardCache.get(cacheKey);
+    if (cached) {
+      return res.status(200).json(cached);
+    }
+
+    const ballsRes = await getPool().query(
+      `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket, dismissed_batsman
+       FROM balls
+       WHERE match_id = $1 AND cycle = $2 AND innings = $3
+       ORDER BY seq ASC`,
+      [matchId, cycle, innings]
+    );
+
+    const payload = computeScorecard(ballsRes.rows, { matchId, cycle, innings });
+    scorecardCache.set(cacheKey, payload);
+    return res.status(200).json(payload);
+  } catch {
+    return res.status(500).json({ error: 'Failed to load scorecard' });
   }
 });
 

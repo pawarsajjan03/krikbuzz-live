@@ -37,12 +37,14 @@ CREATE TABLE IF NOT EXISTS balls (
   extras INT NOT NULL DEFAULT 0,
   is_legal BOOLEAN NOT NULL,
   is_wicket BOOLEAN NOT NULL,
+  dismissed_batsman TEXT,
   commentary TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (match_id, seq)
 );
 
 ALTER TABLE balls ADD COLUMN IF NOT EXISTS cycle INT NOT NULL DEFAULT 1;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS dismissed_batsman TEXT;
 
 CREATE TABLE IF NOT EXISTS predictions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
