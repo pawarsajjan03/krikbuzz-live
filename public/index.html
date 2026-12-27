@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Krikbuzz Live — Live Cricket Match Centre</title>
-  <meta name="description" content="Real-time cricket scores, ball-by-ball commentary, over calls, fan chat, and match Q&A." />
-  <meta name="theme-color" content="#0F141A" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#F7F8FA" media="(prefers-color-scheme: light)" />
-  <meta property="og:title" content="Krikbuzz Live — Live Cricket Match Centre" />
-  <meta property="og:description" content="Follow live balls, call the next over, chat with fans, and ask the match." />
+  <title>Live - Krikbuzz Live</title>
+  <meta name="description" content="Real-time cricket scores, ball-by-ball commentary, over calls, fan chat, and scorebook Q&amp;A." />
+  <meta name="theme-color" content="#0E1318" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)" />
+  <meta property="og:title" content="Krikbuzz Live" />
+  <meta property="og:description" content="Follow live balls, call the next over, chat with fans, and ask the scorebook." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F141A'/%3E%3Ccircle cx='21' cy='11' r='6' fill='%2322C55E'/%3E%3Cpath d='M8 24L18 14' stroke='%23E5E7EB' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E1318'/%3E%3Ccircle cx='21' cy='11' r='6' fill='%234ADE80'/%3E%3Cpath d='M8 24L18 14' stroke='%23F2F5F8' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <link rel="stylesheet" href="/styles.css" />
@@ -70,7 +70,7 @@
     </div>
 
     <div id="offline-banner" class="offline-banner hidden" role="status">
-      You are offline. Reconnecting...
+      Reconnecting...
     </div>
   </header>
 
@@ -93,64 +93,76 @@
       </div>
 
       <div id="scoreboard-box" class="band-content hidden">
-        <div class="band-top">
-          <div class="band-title-wrap">
-            <h1 id="match-title" class="match-title">Bhopal Blazers vs Jaipur Thunder</h1>
-            <div class="meta-row">
-              <span id="match-venue" class="meta-text">Horizon Cricket Ground, Indore</span>
-              <span class="meta-sep" aria-hidden="true">·</span>
-              <span id="match-format" class="meta-text">T20</span>
-              <span id="cycle-label" class="hidden" aria-hidden="true">Cycle 1</span>
-              <span class="sim-pill">Simulated feed</span>
-            </div>
-            <p id="toss-line" class="toss-line">Bhopal Blazers won the toss and chose to bat</p>
+        <div class="band-header">
+          <h1 id="match-title" class="match-title">Bhopal Blazers vs Jaipur Thunder</h1>
+          <div class="meta-row">
+            <span id="match-venue" class="meta-text">Horizon Cricket Ground, Indore</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="match-format" class="meta-text">T20</span>
+            <span id="cycle-label" class="hidden" aria-hidden="true">Cycle 1</span>
+            <span class="sim-pill">Simulated feed</span>
           </div>
-          <span id="innings-badge" class="innings-badge">Innings 1</span>
+          <p id="last-result" class="last-result hidden"></p>
+          <p id="toss-line" class="toss-line">Bhopal Blazers won the toss and chose to bat</p>
         </div>
 
-        <div class="score-row">
-          <span id="score-runs-wkts" class="score-hero tabular">0/0</span>
-          <div class="stat-group tabular">
-            <span class="stat-item"><span class="stat-k">OV</span> <strong id="score-overs">0.0</strong></span>
-            <span class="stat-item"><span class="stat-k">RR</span> <strong id="score-rr">0.00</strong></span>
+        <div class="band-zones">
+          <!-- Left Zone: Team, Score, Overs/RR, Other team / Chase -->
+          <div class="zone zone-score">
+            <div id="batting-team-name" class="batting-team">Bhopal Blazers</div>
+            <div class="score-line tabular">
+              <span id="score-runs-wkts" class="score-hero">0/0</span>
+              <span class="score-meta">
+                <span><strong id="score-overs">0.0</strong> ov</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span>RR <strong id="score-rr">0.00</strong></span>
+              </span>
+            </div>
+            <p id="other-team-line" class="other-team tabular">Jaipur Thunder yet to bat</p>
+            <p id="chase-status" class="chase-status hidden tabular"></p>
           </div>
-        </div>
 
-        <p id="chase-status" class="chase-status hidden tabular"></p>
+          <!-- Middle Zone: At the crease table + Partnership -->
+          <div class="zone zone-crease" id="crease-bar">
+            <div class="zone-label">At the crease</div>
+            <table class="crease-table">
+              <caption class="sr-only">Batters at the crease</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Batter</th>
+                  <th scope="col" class="num">R</th>
+                  <th scope="col" class="num">B</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td id="crease-striker" class="crease-name">-</td>
+                  <td id="crease-striker-r" class="num tabular">0</td>
+                  <td id="crease-striker-b" class="num tabular">0</td>
+                </tr>
+                <tr>
+                  <td id="crease-nonstriker" class="crease-name">-</td>
+                  <td id="crease-nonstriker-r" class="num tabular">0</td>
+                  <td id="crease-nonstriker-b" class="num tabular">0</td>
+                </tr>
+              </tbody>
+            </table>
+            <p id="crease-pship" class="pship-line tabular">Partnership 0 (0)</p>
+          </div>
 
-        <div class="band-details">
-          <div id="crease-bar" class="crease-bar hidden">
-            <div class="crease-item tabular">
-              <span class="crease-k">BAT</span>
-              <strong id="crease-striker">-</strong>
-              <span id="crease-striker-stat" class="crease-stat">0 (0)</span>
-            </div>
-            <div class="crease-item tabular">
-              <span class="crease-k crease-k-spacer" aria-hidden="true"></span>
-              <span id="crease-nonstriker">-</span>
-              <span id="crease-nonstriker-stat" class="crease-stat">0 (0)</span>
-            </div>
-            <div class="crease-item tabular">
-              <span class="crease-k">BOWL</span>
+          <!-- Right Zone: Current Bowler + This over -->
+          <div class="zone zone-over">
+            <div class="zone-label">Bowling</div>
+            <p id="crease-bowler-line" class="bowler-line tabular" title="overs-maidens-runs-wickets">
               <strong id="crease-bowler">-</strong>
-              <span id="crease-bowler-stat" class="crease-stat">0/0 (0.0)</span>
-            </div>
-            <div class="crease-item tabular">
-              <span class="crease-k">P'SHIP</span>
-              <span id="crease-pship" class="crease-stat">0 (0)</span>
-            </div>
-          </div>
-
-          <div class="over-panel">
-            <div class="progress-wrap" aria-hidden="true">
-              <div class="progress-track">
-                <div id="over-progress" class="progress-fill"></div>
-              </div>
-              <span id="over-progress-label" class="progress-label tabular">0/6 balls</span>
-            </div>
+              <span id="crease-bowler-fig" class="bowler-fig">0.0-0-0-0</span>
+            </p>
             <div class="this-over">
-              <span class="over-label">This over</span>
+              <span id="this-over-num" class="zone-label">This over</span>
               <div id="over-chips" class="over-chips"></div>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div id="over-progress" class="progress-fill"></div>
             </div>
           </div>
         </div>
@@ -158,7 +170,7 @@
     </div>
   </section>
 
-  <!-- Desktop Navigation Bar (under match band) -->
+  <!-- Desktop Navigation Bar -->
   <nav class="view-nav" role="tablist" aria-label="Match sections">
     <div class="view-nav-inner">
       <a href="#live" class="view-tab" role="tab" id="dtab-live" data-view="live" aria-selected="true" aria-controls="view-live">Live</a>
@@ -192,27 +204,35 @@
             <div class="skeleton sk-item"></div>
           </div>
 
+          <div id="feed-error" class="state-box hidden">
+            <p class="msg-error">Could not load commentary.</p>
+            <button type="button" id="feed-retry" class="btn btn-secondary btn-sm">Retry</button>
+          </div>
+
           <div id="balls-empty" class="empty-state hidden">
             <p>Waiting for the first ball.</p>
           </div>
 
-          <ul id="ball-feed" class="ball-feed"></ul>
+          <div class="feed-wrap">
+            <button type="button" id="feed-jump-btn" class="jump-pill hidden">Jump to latest</button>
+            <ul id="ball-feed" class="ball-feed"></ul>
+          </div>
         </div>
 
-        <aside class="live-side" aria-label="Standings and summary">
+        <aside class="live-side" aria-label="Standings and previous innings">
           <section class="card" aria-labelledby="lb-top5-heading">
             <div class="card-head">
               <h2 id="lb-top5-heading">Top 5</h2>
-              <a href="#predict" class="text-link" data-view-jump="predict">All standings</a>
+              <a href="#predict" class="text-link" data-view-jump="predict">Standings</a>
             </div>
-            <p id="lb-top5-empty" class="muted">Nobody has called this over yet.</p>
+            <p id="lb-top5-empty" class="muted">No calls scored yet.</p>
             <ol id="lb-top5-list" class="lb-list"></ol>
           </section>
 
           <section id="summary-card" class="card hidden" aria-labelledby="summary-heading">
             <div class="card-head">
-              <h2 id="summary-heading">Innings summary</h2>
-              <span id="summary-scope" class="muted tabular"></span>
+              <h2 id="summary-heading">Previous innings</h2>
+              <span id="summary-scope" class="muted"></span>
             </div>
             <ul id="summary-list" class="summary-list"></ul>
           </section>
@@ -222,108 +242,127 @@
 
     <!-- View 2: Scorecard -->
     <section id="view-scorecard" class="view-panel hidden" role="tabpanel" aria-labelledby="dtab-scorecard" data-view="scorecard">
-      <div class="section-head">
-        <h2 id="sc-heading">Scorecard</h2>
-        <div class="tab-group" role="group" aria-label="Choose innings">
-          <button type="button" id="sc-inn-1" class="btn btn-secondary btn-sm" data-sc-innings="1" aria-pressed="true">Innings 1</button>
-          <button type="button" id="sc-inn-2" class="btn btn-secondary btn-sm" data-sc-innings="2" aria-pressed="false">Innings 2</button>
+      <div class="sc-wrap">
+        <div class="section-head">
+          <h2 id="sc-heading">Scorecard</h2>
+          <div class="segmented" role="group" aria-label="Choose innings">
+            <button type="button" id="sc-inn-1" class="seg-btn" data-sc-innings="1" aria-pressed="true">Bhopal Blazers</button>
+            <button type="button" id="sc-inn-2" class="seg-btn" data-sc-innings="2" aria-pressed="false">Jaipur Thunder</button>
+          </div>
         </div>
-      </div>
 
-      <section class="perf-strip" aria-labelledby="performers-heading">
-        <div class="section-head compact-head">
-          <h3 id="performers-heading" class="sub-heading">Top performers</h3>
-          <span id="perf-scope" class="muted">Current innings</span>
-        </div>
-        <div id="perf-loading" class="skeleton-wrap">
+        <section class="perf-strip" aria-labelledby="performers-heading">
+          <div class="section-head compact-head">
+            <h3 id="performers-heading" class="sub-heading">Top performers</h3>
+            <span id="perf-scope" class="muted">Current innings</span>
+          </div>
+          <div id="perf-loading" class="skeleton-wrap">
+            <div class="skeleton sk-row"></div>
+          </div>
+          <div id="perf-error" class="state-box hidden">
+            <p class="msg-error">Could not load top performers.</p>
+            <button type="button" id="perf-retry" class="btn btn-secondary btn-sm">Retry</button>
+          </div>
+          <p id="perf-empty" class="muted hidden">Waiting for batting and bowling stats.</p>
+          <div id="perf-grid" class="perf-grid hidden">
+            <div class="perf-item">
+              <span class="perf-avatar" id="perf-bat-avatar">--</span>
+              <div class="perf-info">
+                <span class="perf-role">Best batter</span>
+                <strong id="perf-bat-name">-</strong>
+                <span id="perf-bat-stat" class="muted tabular">-</span>
+              </div>
+            </div>
+            <div class="perf-item">
+              <span class="perf-avatar" id="perf-bowl-avatar">--</span>
+              <div class="perf-info">
+                <span class="perf-role">Best bowler</span>
+                <strong id="perf-bowl-name">-</strong>
+                <span id="perf-bowl-stat" class="muted tabular">-</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div id="sc-loading" class="skeleton-wrap">
+          <div class="skeleton sk-row"></div>
+          <div class="skeleton sk-item"></div>
           <div class="skeleton sk-row"></div>
         </div>
-        <div id="perf-error" class="state-box hidden">
-          <p class="msg-error">Could not load top performers.</p>
-          <button type="button" id="perf-retry" class="btn btn-secondary btn-sm">Retry</button>
+
+        <div id="sc-error" class="state-box hidden">
+          <p class="msg-error">Could not load scorecard.</p>
+          <button type="button" id="sc-retry" class="btn btn-secondary btn-sm">Retry</button>
         </div>
-        <p id="perf-empty" class="muted hidden">Waiting for batting and bowling stats.</p>
-        <div id="perf-grid" class="perf-grid hidden">
-          <div class="perf-item">
-            <span class="perf-avatar" id="perf-bat-avatar">--</span>
-            <div class="perf-info">
-              <span class="perf-role">Best batter</span>
-              <strong id="perf-bat-name">-</strong>
-              <span id="perf-bat-stat" class="muted tabular">-</span>
+
+        <p id="sc-empty" class="empty-state compact hidden">No balls bowled in this innings yet.</p>
+
+        <div id="sc-content" class="sc-content hidden">
+          <div class="table-scroll">
+            <table class="sc-table sc-batting-table">
+              <caption id="sc-batting-caption">Batting</caption>
+              <colgroup>
+                <col class="col-name" />
+                <col class="col-num" />
+                <col class="col-num" />
+                <col class="col-num" />
+                <col class="col-num" />
+                <col class="col-sr" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Batter</th>
+                  <th scope="col" class="num">R</th>
+                  <th scope="col" class="num">B</th>
+                  <th scope="col" class="num">4s</th>
+                  <th scope="col" class="num">6s</th>
+                  <th scope="col" class="num">SR</th>
+                </tr>
+              </thead>
+              <tbody id="sc-batting-body"></tbody>
+            </table>
+          </div>
+
+          <p id="sc-yet-to-bat" class="yet-to-bat hidden"></p>
+
+          <div class="sc-totals">
+            <div class="sc-total-row">
+              <span>Extras</span>
+              <span id="sc-extras" class="tabular">0 (Wd 0, Nb 0)</span>
+            </div>
+            <div class="sc-total-row sc-total-bold">
+              <span>Total</span>
+              <span id="sc-total" class="tabular">0/0 (0.0 ov, RR 0.00)</span>
             </div>
           </div>
-          <div class="perf-item">
-            <span class="perf-avatar" id="perf-bowl-avatar">--</span>
-            <div class="perf-info">
-              <span class="perf-role">Best bowler</span>
-              <strong id="perf-bowl-name">-</strong>
-              <span id="perf-bowl-stat" class="muted tabular">-</span>
-            </div>
+
+          <div class="table-scroll">
+            <table class="sc-table sc-bowling-table">
+              <caption id="sc-bowling-caption">Bowling</caption>
+              <colgroup>
+                <col class="col-name" />
+                <col class="col-num" />
+                <col class="col-num" />
+                <col class="col-num" />
+                <col class="col-sr" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Bowler</th>
+                  <th scope="col" class="num">O</th>
+                  <th scope="col" class="num">R</th>
+                  <th scope="col" class="num">W</th>
+                  <th scope="col" class="num">Econ</th>
+                </tr>
+              </thead>
+              <tbody id="sc-bowling-body"></tbody>
+            </table>
           </div>
-        </div>
-      </section>
 
-      <div id="sc-loading" class="skeleton-wrap">
-        <div class="skeleton sk-row"></div>
-        <div class="skeleton sk-item"></div>
-        <div class="skeleton sk-row"></div>
-      </div>
-
-      <div id="sc-error" class="state-box hidden">
-        <p class="msg-error">Could not load scorecard.</p>
-        <button type="button" id="sc-retry" class="btn btn-secondary btn-sm">Retry</button>
-      </div>
-
-      <p id="sc-empty" class="empty-state compact hidden">No balls bowled in this innings yet.</p>
-
-      <div id="sc-content" class="sc-content hidden">
-        <div class="table-scroll">
-          <table class="sc-table">
-            <caption id="sc-batting-caption">Batting</caption>
-            <thead>
-              <tr>
-                <th scope="col">Batter</th>
-                <th scope="col" class="num">R</th>
-                <th scope="col" class="num">B</th>
-                <th scope="col" class="num">4s</th>
-                <th scope="col" class="num">6s</th>
-                <th scope="col" class="num">SR</th>
-              </tr>
-            </thead>
-            <tbody id="sc-batting-body"></tbody>
-          </table>
-        </div>
-
-        <div class="sc-totals">
-          <div class="sc-total-row">
-            <span>Extras</span>
-            <span id="sc-extras" class="tabular">0 (Wd 0, Nb 0)</span>
+          <div id="sc-fow-wrap" class="sc-fow-wrap hidden">
+            <h3 class="sub-heading">Fall of wickets</h3>
+            <p id="sc-fow" class="sc-fow tabular"></p>
           </div>
-          <div class="sc-total-row sc-total-bold">
-            <span>Total</span>
-            <span id="sc-total" class="tabular">0/0 (0.0 ov, RR 0.00)</span>
-          </div>
-        </div>
-
-        <div class="table-scroll">
-          <table class="sc-table">
-            <caption id="sc-bowling-caption">Bowling</caption>
-            <thead>
-              <tr>
-                <th scope="col">Bowler</th>
-                <th scope="col" class="num">O</th>
-                <th scope="col" class="num">R</th>
-                <th scope="col" class="num">W</th>
-                <th scope="col" class="num">Econ</th>
-              </tr>
-            </thead>
-            <tbody id="sc-bowling-body"></tbody>
-          </table>
-        </div>
-
-        <div id="sc-fow-wrap" class="sc-fow-wrap hidden">
-          <h3 class="sub-heading">Fall of wickets</h3>
-          <p id="sc-fow" class="sc-fow tabular"></p>
         </div>
       </div>
     </section>
@@ -336,6 +375,7 @@
             <h2 id="pred-heading">Call the next over</h2>
             <span class="muted">10 exact · 3 close</span>
           </div>
+          <p class="pred-rule muted">Locks when the first ball of the over is bowled.</p>
 
           <div id="pred-login-prompt" class="empty-state compact">
             <p>Sign in to call overs and join the standings.</p>
@@ -350,22 +390,19 @@
                 <span class="bucket-check" aria-hidden="true">
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 8.5l3 3 7-7"/></svg>
                 </span>
-                <strong class="bucket-range tabular">0–5</strong>
-                <span class="bucket-sub">Low</span>
+                <strong class="bucket-range tabular">0-5 runs</strong>
               </button>
               <button type="button" class="bucket-tile" data-bucket="6-10" aria-pressed="false">
                 <span class="bucket-check" aria-hidden="true">
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 8.5l3 3 7-7"/></svg>
                 </span>
-                <strong class="bucket-range tabular">6–10</strong>
-                <span class="bucket-sub">Medium</span>
+                <strong class="bucket-range tabular">6-10 runs</strong>
               </button>
               <button type="button" class="bucket-tile" data-bucket="11+" aria-pressed="false">
                 <span class="bucket-check" aria-hidden="true">
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 8.5l3 3 7-7"/></svg>
                 </span>
-                <strong class="bucket-range tabular">11+</strong>
-                <span class="bucket-sub">Big over</span>
+                <strong class="bucket-range tabular">11+ runs</strong>
               </button>
             </div>
 
@@ -375,6 +412,11 @@
             </button>
 
             <p id="pred-feedback" class="inline-msg hidden" role="status"></p>
+
+            <div id="pred-error" class="state-box hidden">
+              <p class="msg-error">Could not load your calls.</p>
+              <button type="button" id="pred-retry" class="btn btn-secondary btn-sm">Retry</button>
+            </div>
 
             <div class="sub-block">
               <h3 class="sub-heading">Your recent calls</h3>
@@ -397,52 +439,74 @@
           </div>
 
           <div id="lb-empty" class="empty-state compact hidden">
-            <p>Nobody has called this over yet.</p>
+            <p>No calls scored yet.</p>
           </div>
 
           <p id="lb-error" class="msg-error hidden">Could not load standings.</p>
-          <ol id="lb-list" class="lb-list"></ol>
+          <div id="lb-table-wrap" class="table-scroll hidden">
+            <table class="lb-table">
+              <caption class="sr-only">Prediction standings</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="col-rank">#</th>
+                  <th scope="col">Name</th>
+                  <th scope="col" class="num">Pts</th>
+                  <th scope="col" class="num">Calls</th>
+                </tr>
+              </thead>
+              <tbody id="lb-list"></tbody>
+            </table>
+          </div>
         </section>
       </div>
     </section>
 
     <!-- View 4: Chat -->
     <section id="view-chat" class="view-panel hidden" role="tabpanel" aria-labelledby="dtab-chat" data-view="chat">
-      <div class="narrow-panel">
-        <div class="section-head">
-          <h2 id="chat-heading">Fan chat</h2>
-          <button type="button" id="chat-retry" class="btn btn-secondary btn-sm hidden">Retry</button>
-        </div>
-
-        <div id="chat-loading" class="skeleton-wrap">
-          <div class="skeleton sk-row"></div>
-          <div class="skeleton sk-row"></div>
-        </div>
-
-        <p id="chat-error" class="msg-error hidden">Could not load chat.</p>
-        <p id="chat-empty" class="empty-state compact hidden">No messages yet. Say hello.</p>
-
-        <div class="chat-scroll-wrap card">
-          <ul id="chat-list" class="chat-list"></ul>
-          <button type="button" id="chat-new-btn" class="new-msg-btn hidden">New messages ↓</button>
-        </div>
-
-        <div id="chat-login-prompt" class="empty-state compact">
-          <p>Sign in to chat with other fans.</p>
-          <button type="button" id="chat-signin-btn" class="btn btn-primary btn-sm">Sign in</button>
-        </div>
-
-        <form id="chat-form" class="chat-form hidden" novalidate>
-          <label for="chat-input" class="sr-only">Chat message</label>
-          <div class="chat-bar">
-            <input id="chat-input" type="text" maxlength="300" placeholder="Say something about the match..." required />
-            <button type="submit" id="chat-submit" class="btn btn-primary btn-sm">Send</button>
+      <div class="chat-grid">
+        <div class="chat-main">
+          <div class="section-head">
+            <h2 id="chat-heading">Fan chat</h2>
+            <button type="button" id="chat-retry" class="btn btn-secondary btn-sm hidden">Retry</button>
           </div>
-          <div class="chat-meta">
-            <p id="chat-feedback" class="msg-error hidden" role="alert"></p>
-            <span id="chat-counter" class="char-counter tabular">0/300</span>
+
+          <div id="chat-loading" class="skeleton-wrap">
+            <div class="skeleton sk-row"></div>
+            <div class="skeleton sk-row"></div>
           </div>
-        </form>
+
+          <p id="chat-error" class="msg-error hidden">Could not load chat.</p>
+          <p id="chat-empty" class="empty-state compact hidden">Be the first to say something.</p>
+
+          <div class="chat-scroll-wrap card">
+            <ul id="chat-list" class="chat-list"></ul>
+            <button type="button" id="chat-new-btn" class="new-msg-btn hidden">New messages</button>
+          </div>
+
+          <div id="chat-login-prompt" class="empty-state compact">
+            <p>Sign in to chat with other fans.</p>
+            <button type="button" id="chat-signin-btn" class="btn btn-primary btn-sm">Sign in</button>
+          </div>
+
+          <form id="chat-form" class="chat-form hidden" novalidate>
+            <label for="chat-input" class="sr-only">Chat message</label>
+            <div class="chat-bar">
+              <input id="chat-input" type="text" maxlength="300" placeholder="Say something about the match..." required />
+              <button type="submit" id="chat-submit" class="btn btn-primary btn-sm">Send</button>
+            </div>
+            <div class="chat-meta">
+              <p id="chat-feedback" class="msg-error hidden" role="alert"></p>
+              <span id="chat-counter" class="char-counter tabular">0/300</span>
+            </div>
+          </form>
+        </div>
+
+        <aside class="chat-side card" aria-label="Live score summary">
+          <h3 class="sub-heading">Live strip</h3>
+          <p id="chat-live-score" class="chat-live-score tabular">0/0 (0.0 ov)</p>
+          <div class="zone-label">Last 6 balls</div>
+          <div id="chat-last-6" class="over-chips"></div>
+        </aside>
       </div>
     </section>
 
@@ -451,15 +515,18 @@
       <div class="narrow-panel">
         <div class="section-head">
           <h2 id="ask-heading">Ask the match</h2>
-          <button type="button" id="ask-speak-toggle" class="btn btn-secondary btn-sm hidden" aria-pressed="false" aria-label="Read answers aloud">
-            Speak off
+          <button type="button" id="ask-speak-toggle" class="btn btn-secondary btn-sm hidden" aria-pressed="false">
+            Read answers aloud: Off
           </button>
         </div>
 
         <div class="ask-chips" aria-label="Example questions">
-          <button type="button" class="ask-chip" data-q="Who is the top scorer?">Who is the top scorer?</button>
-          <button type="button" class="ask-chip" data-q="What is the run rate?">What is the run rate?</button>
+          <button type="button" class="ask-chip" data-q="Who is the top scorer?">Top scorer</button>
+          <button type="button" class="ask-chip" data-q="What is the run rate?">Run rate</button>
+          <button type="button" class="ask-chip" data-q="Who is batting?">Who is batting?</button>
           <button type="button" class="ask-chip" data-q="Who is bowling?">Who is bowling?</button>
+          <button type="button" class="ask-chip" data-q="What is the target?">Target</button>
+          <button type="button" class="ask-chip" data-q="How many fours?">Fours</button>
         </div>
 
         <form id="ask-form" class="ask-form" novalidate>
@@ -478,8 +545,8 @@
 
         <p id="ask-voice-status" class="muted hidden" role="status"></p>
 
-        <div id="ask-loading" class="dots-loader hidden" role="status" aria-label="Thinking">
-          <span></span><span></span><span></span>
+        <div id="ask-loading" class="skeleton-wrap hidden" role="status" aria-label="Checking the scorebook">
+          <div class="skeleton sk-row"></div>
         </div>
 
         <div id="ask-error" class="inline-msg msg-error-bg hidden" role="alert">
@@ -488,7 +555,7 @@
         </div>
 
         <div id="ask-answer-card" class="answer-card hidden">
-          <span class="answer-label">From match data</span>
+          <span class="answer-label">From the scorebook</span>
           <p id="ask-answer" class="answer-text"></p>
         </div>
       </div>
@@ -497,12 +564,12 @@
 
   <footer class="site-footer">
     <p>
-      Built for India AI Open ·
+      Built by Sajjan Pawar for India AI Open - Simulated feed, no real match data ·
       <a href="https://github.com/pawarsajjan03/krikbuzz-live" target="_blank" rel="noopener noreferrer">GitHub</a>
     </p>
   </footer>
 
-  <!-- Mobile Bottom Tab Bar (5 views) -->
+  <!-- Mobile Bottom Tab Bar -->
   <nav class="bottom-nav" role="tablist" aria-label="Sections">
     <a href="#live" class="nav-tab" role="tab" data-view="live" aria-selected="true" aria-controls="view-live">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
