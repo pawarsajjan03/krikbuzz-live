@@ -33,10 +33,10 @@ describe('AI innings summary (G2)', () => {
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Sandeep Kelkar', 'Grant Holbrook', 4, 0, true, false),
-         ($1, 2, 1, 1, 0, 2, 'Sandeep Kelkar', 'Grant Holbrook', 6, 0, true, false),
-         ($1, 3, 1, 1, 0, 3, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, true),
-         ($1, 4, 1, 1, 0, 4, 'Nitin Bhosale', 'Grant Holbrook', 2, 0, true, false)`,
+         ($1, 1, 1, 1, 0, 1, 'Tilak Varma', 'Josh Hazlewood', 4, 0, true, false),
+         ($1, 2, 1, 1, 0, 2, 'Tilak Varma', 'Josh Hazlewood', 6, 0, true, false),
+         ($1, 3, 1, 1, 0, 3, 'Tilak Varma', 'Josh Hazlewood', 0, 0, true, true),
+         ($1, 4, 1, 1, 0, 4, 'Sanju Samson', 'Josh Hazlewood', 2, 0, true, false)`,
       [matchId]
     );
 
@@ -76,9 +76,9 @@ describe('AI innings summary (G2)', () => {
     const created = await generateAndSaveInningsSummary(matchId, 1, 1, {
       llmCall: async () => ({
         highlights: [
-          'Sandeep Kelkar smashed 999 runs in an unforgettable knock.',
-          'Grant Holbrook took 1 wicket.',
-          'Nitin Bhosale scored 2 runs.',
+          'Tilak Varma smashed 999 runs in an unforgettable knock.',
+          'Josh Hazlewood took 1 wicket.',
+          'Sanju Samson scored 2 runs.',
         ],
       }),
     });
@@ -108,7 +108,7 @@ describe('AI innings summary (G2)', () => {
     // Seed innings 2 and call twice concurrently
     await getPool().query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
-       VALUES ($1, 5, 1, 2, 0, 1, 'Callum Pritchard', 'Harshad Pendse', 4, 0, true, false)`,
+       VALUES ($1, 5, 1, 2, 0, 1, 'Travis Head', 'Jasprit Bumrah', 4, 0, true, false)`,
       [matchId]
     );
 
@@ -116,7 +116,7 @@ describe('AI innings summary (G2)', () => {
       generateAndSaveInningsSummary(matchId, 1, 2, {
         llmCall: async () => ({
           highlights: [
-            'Callum Pritchard hit 4 runs off Harshad Pendse.',
+            'Travis Head hit 4 runs off Jasprit Bumrah.',
             'Total finished at 4/0 in 0.1 overs.',
             'Highest over was Over 1 with 4 runs.',
           ],
@@ -125,7 +125,7 @@ describe('AI innings summary (G2)', () => {
       generateAndSaveInningsSummary(matchId, 1, 2, {
         llmCall: async () => ({
           highlights: [
-            'Callum Pritchard hit 4 runs off Harshad Pendse.',
+            'Travis Head hit 4 runs off Jasprit Bumrah.',
             'Total finished at 4/0 in 0.1 overs.',
             'Highest over was Over 1 with 4 runs.',
           ],
@@ -154,8 +154,8 @@ describe('AI innings summary (G2)', () => {
       wickets: 2,
       overs: '10.0',
       runRate: 10,
-      topScorer: { name: 'Sandeep Kelkar', runs: 50, balls: 30 },
-      bestBowler: { name: 'Grant Holbrook', wickets: 2, runsConceded: 20 },
+      topScorer: { name: 'Tilak Varma', runs: 50, balls: 30 },
+      bestBowler: { name: 'Josh Hazlewood', wickets: 2, runsConceded: 20 },
       highestOver: { humanOver: 5, runs: 18 },
       biggestPartnership: 60,
     };

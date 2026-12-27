@@ -10,8 +10,8 @@ describe('Commentary number-word and over guardrails', () => {
   it('rejects "eighteenth over" when over index is 18 (human over 19)', () => {
     const ball = {
       seq: 109,
-      batsman: 'Amit Patwardhan',
-      bowler: 'Grant Holbrook',
+      batsman: 'Abhishek Sharma',
+      bowler: 'Josh Hazlewood',
       runs: 1,
       extras: 0,
       isLegal: true,
@@ -25,7 +25,7 @@ describe('Commentary number-word and over guardrails', () => {
       false
     );
     assert.equal(
-      isCommentaryValid('Amit Patwardhan defends in over 18 off Grant Holbrook.', ball, score),
+      isCommentaryValid('Abhishek Sharma defends in over 18 off Josh Hazlewood.', ball, score),
       false
     );
   });
@@ -33,8 +33,8 @@ describe('Commentary number-word and over guardrails', () => {
   it('allows "two runs" when runs is 2', () => {
     const ball = {
       seq: 5,
-      batsman: 'Amit Patwardhan',
-      bowler: 'Grant Holbrook',
+      batsman: 'Abhishek Sharma',
+      bowler: 'Josh Hazlewood',
       runs: 2,
       extras: 0,
       isLegal: true,
@@ -44,7 +44,7 @@ describe('Commentary number-word and over guardrails', () => {
     };
     const score = { runs: 8, wickets: 0, overs: '0.5' };
     assert.equal(
-      isCommentaryValid('Amit Patwardhan takes two runs off Grant Holbrook.', ball, score),
+      isCommentaryValid('Abhishek Sharma takes two runs off Josh Hazlewood.', ball, score),
       true
     );
   });
@@ -88,12 +88,12 @@ describe('Hardening: missed over scoring & monotonic last_seq', () => {
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Sandeep Kelkar', 'Grant Holbrook', 2, 0, true, false),
-         ($1, 2, 1, 1, 0, 2, 'Sandeep Kelkar', 'Grant Holbrook', 1, 0, true, false),
-         ($1, 3, 1, 1, 0, 3, 'Nitin Bhosale', 'Grant Holbrook', 4, 0, true, false),
-         ($1, 4, 1, 1, 0, 4, 'Nitin Bhosale', 'Grant Holbrook', 0, 0, true, false),
-         ($1, 5, 1, 1, 0, 5, 'Nitin Bhosale', 'Grant Holbrook', 1, 0, true, false),
-         ($1, 6, 1, 1, 0, 6, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, false)`,
+         ($1, 1, 1, 1, 0, 1, 'Tilak Varma', 'Josh Hazlewood', 2, 0, true, false),
+         ($1, 2, 1, 1, 0, 2, 'Tilak Varma', 'Josh Hazlewood', 1, 0, true, false),
+         ($1, 3, 1, 1, 0, 3, 'Sanju Samson', 'Josh Hazlewood', 4, 0, true, false),
+         ($1, 4, 1, 1, 0, 4, 'Sanju Samson', 'Josh Hazlewood', 0, 0, true, false),
+         ($1, 5, 1, 1, 0, 5, 'Sanju Samson', 'Josh Hazlewood', 1, 0, true, false),
+         ($1, 6, 1, 1, 0, 6, 'Tilak Varma', 'Josh Hazlewood', 0, 0, true, false)`,
       [matchId]
     );
 

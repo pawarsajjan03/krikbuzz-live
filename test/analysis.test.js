@@ -25,9 +25,9 @@ describe('Analysis pure maths', () => {
             innings: 1,
             over: ov,
             ball_in_over: 1,
-            batsman: 'Amit Patwardhan',
-            non_striker: 'Nitin Bhosale',
-            bowler: 'Grant Holbrook',
+            batsman: 'Abhishek Sharma',
+            non_striker: 'Sanju Samson',
+            bowler: 'Josh Hazlewood',
             batting_team: 'India',
             runs: 0,
             extras: 1,
@@ -41,9 +41,9 @@ describe('Analysis pure maths', () => {
           innings: 1,
           over: ov,
           ball_in_over: b,
-          batsman: ov < 3 ? 'Amit Patwardhan' : 'Sandeep Kelkar',
-          non_striker: 'Nitin Bhosale',
-          bowler: ov % 2 === 0 ? 'Grant Holbrook' : 'Nathaniel Caldwell',
+          batsman: ov < 3 ? 'Abhishek Sharma' : 'Tilak Varma',
+          non_striker: 'Sanju Samson',
+          bowler: ov % 2 === 0 ? 'Josh Hazlewood' : 'Adam Zampa',
           batting_team: 'India',
           runs,
           extras: 0,
@@ -56,12 +56,12 @@ describe('Analysis pure maths', () => {
     // Add 10 runs of legal balls in over 7 (inProgress!)
     inn1.push({
       seq: seq + 1, cycle: 1, innings: 1, over: 7, ball_in_over: 1,
-      batsman: 'Sandeep Kelkar', non_striker: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell',
+      batsman: 'Tilak Varma', non_striker: 'Sanju Samson', bowler: 'Adam Zampa',
       batting_team: 'India', runs: 6, extras: 0, is_legal: true, is_wicket: false,
     });
     inn1.push({
       seq: seq + 2, cycle: 1, innings: 1, over: 7, ball_in_over: 2,
-      batsman: 'Sandeep Kelkar', non_striker: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell',
+      batsman: 'Tilak Varma', non_striker: 'Sanju Samson', bowler: 'Adam Zampa',
       batting_team: 'India', runs: 4, extras: 0, is_legal: true, is_wicket: false,
     });
 
@@ -113,9 +113,9 @@ describe('Analysis pure maths', () => {
         innings: 2,
         over: Math.floor((i - 1) / 6),
         ball_in_over: ((i - 1) % 6) + 1,
-        batsman: 'Callum Pritchard',
-        non_striker: 'Liam Whittaker',
-        bowler: 'Harshad Pendse',
+        batsman: 'Travis Head',
+        non_striker: 'Mitchell Marsh',
+        bowler: 'Jasprit Bumrah',
         batting_team: 'Australia',
         runs: 6,
         extras: 0,
@@ -136,7 +136,7 @@ describe('Analysis pure maths', () => {
     assert.ok(a.rates[0].requiredRunRate > 0);
     assert.equal(a.milestones.length, 2);
     assert.equal(a.milestones[0].type, 'fifty');
-    assert.equal(a.milestones[0].batter, 'Callum Pritchard');
+    assert.equal(a.milestones[0].batter, 'Travis Head');
     assert.equal(a.milestones[1].type, 'hundred');
   });
 });
@@ -161,9 +161,9 @@ describe('GET /api/matches/:id/analysis endpoint', () => {
          batsman, non_striker, bowler, batting_team, runs, extras, is_legal, is_wicket
        )
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 4, 0, true, false),
-         ($1, 2, 1, 1, 0, 2, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 0, 1, false, false),
-         ($1, 3, 1, 1, 0, 2, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 6, 0, true, false)`,
+         ($1, 1, 1, 1, 0, 1, 'Abhishek Sharma', 'Sanju Samson', 'Josh Hazlewood', 'India', 4, 0, true, false),
+         ($1, 2, 1, 1, 0, 2, 'Abhishek Sharma', 'Sanju Samson', 'Josh Hazlewood', 'India', 0, 1, false, false),
+         ($1, 3, 1, 1, 0, 2, 'Abhishek Sharma', 'Sanju Samson', 'Josh Hazlewood', 'India', 6, 0, true, false)`,
       [matchId]
     );
 

@@ -25,7 +25,7 @@ describe('Moderation unit tests (mocked LLM)', () => {
   });
 
   it('allows a clean message when the LLM times out or fails', async () => {
-    const result = await moderateChatMessage('What a cover drive by Amit Patwardhan!', {
+    const result = await moderateChatMessage('What a cover drive by Abhishek Sharma!', {
       timeoutMs: 20,
       llmCall: async () => {
         throw new Error('The operation was aborted due to timeout');

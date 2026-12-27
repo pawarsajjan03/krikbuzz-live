@@ -59,7 +59,7 @@ function simulateFullInnings({ innings = 1, outcomes = [] } = {}) {
 describe('Match config and innings engine (MUST rules)', () => {
   it('defines two fictional teams of 11 players with 5-6 bowlers and venue/format', () => {
     assert.equal(MATCH_CONFIG.id, 'demo');
-    assert.equal(MATCH_CONFIG.format, 'T20');
+    assert.equal(MATCH_CONFIG.format, 'T20I');
     assert.ok(MATCH_CONFIG.venue);
     assert.ok(MATCH_CONFIG.toss);
     assert.equal(MATCH_CONFIG.teamA.players.length, 11);
@@ -118,8 +118,8 @@ describe('Match config and innings engine (MUST rules)', () => {
     const { teams, balls } = simulateFullInnings({ innings: 1, outcomes });
 
     // 10-wicket limit stops innings at exactly 10 wickets.
-    // On ball 6 (end of over 0), strike rotates so opener #2 (Nitin Bhosale) faces ball 7
-    // and gets out on 1.1, leaving Kiran Moghe as the last batter not out.
+    // On ball 6 (end of over 0), strike rotates so opener #2 (Sanju Samson) faces ball 7
+    // and gets out on 1.1, leaving Shivam Dube as the last batter not out.
     assert.equal(balls.length, 10);
     const dismissed = balls.map((b) => b.dismissed_batsman);
     assert.equal(new Set(dismissed).size, 10);

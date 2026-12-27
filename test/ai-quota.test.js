@@ -35,8 +35,8 @@ describe('AI quota protection', () => {
   const sampleBall = {
     seq: 1,
     matchId: 'demo',
-    batsman: 'Amit Patwardhan',
-    bowler: 'Grant Holbrook',
+    batsman: 'Abhishek Sharma',
+    bowler: 'Josh Hazlewood',
     runs: 4,
     extras: 0,
     isLegal: true,
@@ -72,7 +72,7 @@ describe('AI quota protection', () => {
       timestamps: [],
       llmCall: async () => {
         called = true;
-        return { commentary: 'FOUR! Amit Patwardhan hits Grant Holbrook.' };
+        return { commentary: 'FOUR! Abhishek Sharma hits Josh Hazlewood.' };
       },
     });
     assert.equal(called, false);
@@ -129,7 +129,7 @@ describe('AI quota protection', () => {
       timestamps: [],
       llmCall: async () => {
         calls += 1;
-        return { commentary: 'FOUR! Amit Patwardhan hits Grant Holbrook.' };
+        return { commentary: 'FOUR! Abhishek Sharma hits Josh Hazlewood.' };
       },
     });
     assert.equal(calls, 1);
