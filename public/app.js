@@ -41,6 +41,7 @@
     offlineMode: false,
     activeView: 'live',
     scInnings: null,
+    scRequestId: 0,
     lastScFetch: 0,
     scTimer: null,
     perfTimer: null,
@@ -916,8 +917,12 @@
   }
 
   async function loadScorecard({ innings = null, cycle = null, silent = false } = {}) {
-    if (!silent) {
+    const reqId = ++state.scRequestId;
+    const hasContent = !$('sc-content').classList.contains('hidden');
+    if (!silent && !hasContent) {
       $('sc-loading').classList.remove('hidden');
+      $('sc-error').classList.add('hidden');
+    } else if (!silent) {
       $('sc-error').classList.add('hidden');
     }
 
@@ -941,11 +946,11 @@
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed');
       const data = await res.json();
-      if (!innings || innings === state.score?.innings) {
-        renderTopPerformers(data);
-      }
+      if (reqId !== state.scRequestId) return;
+      renderTopPerformers(data);
       renderScorecard(data);
     } catch {
+      if (reqId !== state.scRequestId) return;
       clearTimeout(state.perfTimer);
       state.perfTimer = null;
       if (!$('perf-loading').classList.contains('hidden')) {
@@ -954,7 +959,7 @@
       }
       if (!silent) {
         $('sc-loading').classList.add('hidden');
-        $('sc-content').classList.add('hidden');
+        if (!hasContent) $('sc-content').classList.add('hidden');
         $('sc-error').classList.remove('hidden');
       }
     }
