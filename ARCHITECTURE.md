@@ -13,14 +13,14 @@ flowchart LR
   DB[("PostgreSQL (Neon)")]
   LLM["Gemini API (generateContent)"]
 
-  Browser -->|"REST (auth, matches, balls, predictions, chat, ask)"| API
-  Browser <-->|"WS: hello, ball, score, commentary, leaderboard, chat"| WS
+  Browser -->|"REST (auth, matches, balls, scorecard, analysis, predictions, chat, ask)"| API
+  Browser <-->|"WS: hello, ball, score, commentary, leaderboard, chat, summary"| WS
   API --> DB
   API -->|"Moderation & Ask fallback"| LLM
   API -->|"chat / ball events"| Bus
   Sim -->|"FOR UPDATE tx (ball + last_seq)"| DB
-  Sim -->|"ball, score, commentary, leaderboard"| Bus
-  Sim -->|"Async commentary (max 2 in-flight)"| LLM
+  Sim -->|"ball, score, commentary, leaderboard, summary"| Bus
+  Sim -->|"Async commentary (max 2 in-flight) & summary"| LLM
   Cleanup -->|"Prune old demo balls & chat"| DB
   WS -->|"Batched replay (500/batch)"| DB
   Bus -->|"In-process fan-out"| WS
@@ -32,8 +32,8 @@ Plain-text fallback:
 +------------------------------+
 | Browser / Mobile UI (public) |
 +--------------+---------------+
-               |  REST /api/*         ^  WS /ws (hello, ball, score,
-               v                      |  commentary, leaderboard, chat)
+               |  REST /api/*         ^  WS /ws (hello, ball, score, commentary,
+               v                      |  leaderboard, chat, summary)
 +--------------+----------------------+---------------+
 |        Node.js HTTP Server (src/server.js)          |
 |  +---------------+  +------------+  +------------+  |
@@ -71,8 +71,9 @@ Schema lives in [src/db/schema.sql](./src/db/schema.sql) and runs idempotently o
   - **`UNIQUE (user_id, match_id, cycle, innings, over)`**: enforces one prediction per fan per over across infinite demo loops (`cycle` increments after innings 2 finishes, while `seq` keeps climbing).
 - **`chat_messages`**: `id` (UUID PK), `match_id` (FK -> `matches`), `user_id` (FK -> `users`), `text`, `created_at`, indexed on `(match_id, created_at DESC)`.
 - **`innings_summaries`**: `id` (UUID PK), `match_id` (FK -> `matches`), `cycle`, `innings`, `text` (JSON string of 3 highlight lines), `created_at`, **`UNIQUE (match_id, cycle, innings)`** so each completed innings gets exactly one summary.
+- **`llm_usage`**: `day` (DATE PK), `total_calls`, `commentary_calls`, `updated_at`. Persists daily UTC LLM counters across restarts so background commentary preserves quota for moderation, Ask, and summaries.
 
-**Single source of truth (`src/services/matchState.js`, `src/services/inningsEngine.js`, & `src/services/scoreboard.js`):** `getCurrentState(matchId)` derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). The pure restart-safe function `deriveInningsState(balls, teams, { target })` rebuilds striker, non-striker, bowler, partnership, dismissed batters, bowler over counts, and innings 2 chase fields (`target`, `requiredRunRate`, `ballsRemaining`, `chaseStatus`) strictly from the ordered balls of the innings — zero match state lives only in memory. Dismissals cover `bowled`, `caught` (including `c & b`), `lbw`, and `run out` (excluded from bowler wickets). Real T20I teams (`India`, `Australia`), venue (`Wankhede Stadium, Mumbai`), and 11-player squads live in `src/config/matchConfig.js` (scores and events are simulated). `GET /api/matches`, `GET /api/matches/:id/scorecard` (`computeScorecard()` reuses `computeScoreboard()` and adds `yetToBat`), `GET /api/matches/:id/analysis` (`computeAnalysis()` in [src/services/analysis.js](./src/services/analysis.js)), predictions, and `/ask` all share this logic. All charts are computed from SQL and pure code, never by the AI; extras count once inside the active over and active partnership, and legacy rows (`batting_team NULL`) are ignored safely. `GET /api/matches` and WS `score` also include `lastResult` computed purely from the last finished cycle via `computeLastMatchResult()`.
+**Single source of truth (`src/services/matchState.js`, `src/services/inningsEngine.js`, & `src/services/scoreboard.js`):** `getCurrentState(matchId)` derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). The pure restart-safe function `deriveInningsState(balls, teams, { target })` rebuilds striker, non-striker, bowler, partnership, dismissed batters, bowler over counts, and innings 2 chase fields (`target`, `requiredRunRate`, `ballsRemaining`, `chaseStatus`) strictly from the ordered balls of the innings — zero match state lives only in memory. Dismissals cover `bowled`, `caught` (including `c & b`), `lbw`, and `run out` (excluded from bowler wickets). Real T20I teams (`India`, `Australia`), venue (`Wankhede Stadium, Mumbai`), and 11-player squads live in `src/config/matchConfig.js` (scores and events are simulated). `isLegacyBall()` treats any ball with `batting_team` null or unconfigured, or with `batsman`, `bowler`, or non-empty `non_striker` outside the current squads, as legacy; legacy innings are closed cleanly into a fresh cycle while `seq` keeps rising. `GET /api/matches`, `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/analysis`, predictions, and `/ask` all share this logic.
 
 ---
 
@@ -116,31 +117,42 @@ The UI loads initial context with `GET /api/matches/demo/balls?last=100` (never 
 
 ### Ball Commentary (M6a — `src/services/commentary.js`)
 - Runs asynchronously **after** the `"ball"` and `"score"` events are emitted, so it never delays the live feed.
+- **Viewer gating & quota (`src/services/llmBudget.js`):** calls the LLM only when at least 1 WebSocket client is connected to that match (`getMatchViewerCount() > 0`). Limits: `COMMENTARY_LLM_PER_MIN` (default `4`, reserving the last 25% for wickets/fours/sixes when `>= 4`), `COMMENTARY_LLM_PER_DAY` (default `300`, persisted in `llm_usage`), and a 70% cap on `LLM_DAILY_SOFT_LIMIT` (default `1000`) to preserve quota for moderation, Ask, and summaries. On HTTP `429`, a 60-second circuit breaker pauses commentary LLM calls with one short log line.
+- Timeout: `COMMENTARY_TIMEOUT_MS` (default `8000` ms). Concurrency cap: max `2` in-flight LLM calls at once.
 - Prompt contains only that ball's data and the score at that moment; max 20 words; JSON output `{"commentary": "..."}`.
-- Timeout: `COMMENTARY_TIMEOUT_MS` (default `8000` ms). Concurrency cap: max `2` in-flight LLM calls at once. Rate cap: `COMMENTARY_LLM_PER_MIN` (default `8`), reserving budget priority for wickets, fours, and sixes.
-- Guardrails reject any LLM reply that:
+- Guardrails (`commentary.js` + `src/services/aiGuardrails.js`) reject any LLM reply that:
   - is empty or over 20 words,
+  - contains any banned real-world reputation/career/history phrase (e.g. `legend`, `record`, `career`, `world-class`, `greatest`, `famous`, `as usual`, `once again`, `T20I wickets`),
   - contains any digit or number/ordinal word (`one`–`twenty`, `fifty`, `hundred`, `first`–`twentieth`) not present in the ball data/score,
   - references `"<ordinal/num> over"` or `"over <num>"` that does not equal `ball.over + 1`,
-  - mentions a roster player not involved in that ball.
-- On timeout, error, rate/concurrency cap, or guardrail rejection, the deterministic template (`buildTemplateCommentary`) is saved and broadcast as `{"type":"commentary","seq":N,"text":"..."}`.
+  - mentions a roster player not involved in that ball or an unexpected two-word proper name.
+- On timeout, error, no viewers, breaker open, rate/concurrency cap, or guardrail rejection, the deterministic template (`buildTemplateCommentary`) is saved and broadcast as `{"type":"commentary","seq":N,"text":"..."}`.
 
 ### Innings Summary (G2 — `src/services/summary.js`)
-- Triggered asynchronously in `simulator.js` when `wickets >= 10` or `legalBalls >= 120` (`MAX_LEGAL_BALLS`).
+- Triggered asynchronously in `simulator.js` when `wickets >= 10`, `legalBalls >= 120` (`MAX_LEGAL_BALLS`), or the innings-2 chase target is reached (`targetReached`).
 - Computes facts from Postgres (`runs`, `wickets`, `overs`, `runRate`, `topScorer`, `bestBowler`, `fours`, `sixes`, `highestOver`, `biggestPartnership`).
-- Requests exactly 3 short JSON highlights from Gemini (`8000` ms timeout), validates numbers, word-numbers, and player names against `facts`, falls back to 3 deterministic template highlights on any failure, inserts with `ON CONFLICT (match_id, cycle, innings) DO NOTHING` (so it is generated and broadcast only once), and emits `{"type":"summary","innings":N,"cycle":C,"highlights":[...]}`.
+- Requests exactly 3 short JSON highlights from Gemini (`8000` ms timeout), validates numbers, word-numbers, player names, two-word proper names, and banned phrases (`aiGuardrails.js`) against `facts`, falls back to 3 deterministic template highlights on any failure, inserts with `ON CONFLICT (match_id, cycle, innings) DO NOTHING` (so it is generated and broadcast only once), and emits `{"type":"summary","innings":N,"cycle":C,"highlights":[...]}`.
 
 ### Ask the Match (M6b — `src/services/ask.js`)
 - Rate limited to 5 questions / 10s per user ID (or IP if anonymous). Works with or without login.
+- **Step 0 (out-of-scope refusal via `aiGuardrails.js`):** Questions about careers, rankings, other formats/leagues (`IPL`, `ODI`, `Test`, `World Cup`), past matches, comparisons, opinions, weather, or future predictions return `"I can't answer that from the match data."` immediately without calling the LLM.
 - Builds a SQL-backed `facts` object for the current cycle and innings (or explicitly requested innings 1/2).
-- **Step 1 (rules first):** Answers common questions (`top scorer`, `most wickets`, `score`, `run rate`, `last ball`, `who is bowling`, `fours`, `sixes`) directly from `facts` with zero LLM call.
+- **Step 1 (rules first):** Answers common questions (`top scorer`, `most wickets`, `score`, `run rate`, `last ball`, `target`, `who is batting`, `who is bowling`, `fours`, `sixes`) directly from `facts` with zero LLM call.
 - **Step 2 (grounded LLM fallback):** Wraps the untrusted question inside `<QUESTION>...</QUESTION>` (stripping closing tags to prevent prompt injection), sends `facts` JSON with a `3000` ms timeout, and checks that every number in the reply appears in `facts`. Any invented number, empty reply, or LLM failure returns `"I can't answer that from the match data."` (`200`).
+
+### SQL-Computed Analysis Charts (`src/services/analysis.js`)
+- All charts in `#analysis` (runs per over, worm, run rate / RRR, partnerships, powerplay, milestones) are **computed strictly from SQL rows and pure code** via `GET /api/matches/:id/analysis` (1s in-memory cache), **never by the AI**.
+- Extras (wides and no-balls) count once inside the active over and active partnership. Legacy balls (`isLegacyBall()`) are filtered out safely so charts never crash on mixed data.
 
 ---
 
 ## 6. Rate Limiting & Chat Moderation
 
-- Sliding-window in-memory limiter (`src/services/rateLimit.js`): **5 messages per 10 seconds** per `(userId, matchId)`. Checked **before** moderation so spam never triggers LLM calls. Over-limit requests return `429` with `Retry-After`.
+- Sliding-window in-memory limiters (`src/services/rateLimit.js`):
+  - **Chat:** **5 messages per 10 seconds** per `(userId, matchId)`. Checked **before** moderation so spam never triggers LLM calls. Returns `429` with `Retry-After`.
+  - **Ask:** **5 questions per 10 seconds** per user ID (or IP if anonymous). Returns `429` with `Retry-After`.
+  - **Auth:** **10 attempts per 15 minutes** per IP and per email (signup counts all attempts; login counts failures only). Returns `429` with `Retry-After`.
+  - **WebSocket caps:** `WS_MAX_PER_IP` (default `100`) and `WS_MAX_TOTAL` (default `500`), closing excess sockets with code `1013`.
 - Two-layer moderation (`src/services/moderation.js`):
   1. **Local check (`moderationList.js`):** fast word/pattern check for profanity, threats, links, and repeated-character spam.
   2. **LLM check (`3000` ms timeout):** untrusted text placed inside `<CHAT_TEXT>...</CHAT_TEXT>` (closing tags stripped); must return `{"allowed": true|false, "reason": "..."}`. If the LLM fails or times out, allows the message only because layer 1 passed.
@@ -163,9 +175,9 @@ The UI loads initial context with `GET /api/matches/demo/balls?last=100` (never 
 
 ## 8. Trade-offs
 
-- **Plain HTML/CSS/JS vs. React/Next.js:** Zero build step and ~48 KB total CSS+JS kept deployment simple and fast, at the cost of manual DOM wiring (`public/app.js`).
+- **Plain HTML/CSS/JS vs. React/Next.js:** Zero build step and ~120.5 KB raw (~26.7 KB gzipped) CSS+JS kept deployment simple and fast, at the cost of manual DOM wiring (`public/app.js`).
 - **In-memory `EventEmitter` vs. Redis pub/sub:** Much simpler to run and test on one free-tier Render service, at the cost of single-instance scaling (G1 not implemented).
 - **Native Gemini REST API via `fetch` vs. SDK:** Zero extra dependencies and direct timeout/error control, at the cost of manually keeping the endpoint URL and JSON payload matched to the provider.
 - **Fail-open on LLM timeout for chat (after local check):** Keeps chat usable during Gemini `429`/`503` spikes while still blocking obvious abuse and links locally; trade-off is subtle abuse could slip through while the LLM is down.
-- **Rule-based `/ask` + strict number check:** Guarantees zero hallucinated stats on common questions and blocks invented numbers from the LLM, at the cost of refusing some creatively phrased questions.
+- **Rule-based `/ask` + strict banned-phrase & number checks:** Guarantees zero hallucinated stats on common questions and blocks career/history claims about real players, at the cost of refusing some creatively phrased questions.
 - **Periodic cleanup (newest 3000 demo balls):** Keeps Neon free-tier storage small while keeping `seq` monotonic via `matches.last_seq`, at the cost of losing very old demo ball history.
