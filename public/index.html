@@ -177,6 +177,7 @@
     <div class="view-nav-inner">
       <a href="#live" class="view-tab" role="tab" id="dtab-live" data-view="live" aria-selected="true" aria-controls="view-live">Live</a>
       <a href="#scorecard" class="view-tab" role="tab" id="dtab-scorecard" data-view="scorecard" aria-selected="false" aria-controls="view-scorecard" tabindex="-1">Scorecard</a>
+      <a href="#analysis" class="view-tab" role="tab" id="dtab-analysis" data-view="analysis" aria-selected="false" aria-controls="view-analysis" tabindex="-1">Analysis</a>
       <a href="#predict" class="view-tab" role="tab" id="dtab-predict" data-view="predict" aria-selected="false" aria-controls="view-predict" tabindex="-1">Predict</a>
       <a href="#chat" class="view-tab" role="tab" id="dtab-chat" data-view="chat" aria-selected="false" aria-controls="view-chat" tabindex="-1">Chat</a>
       <a href="#ask" class="view-tab" role="tab" id="dtab-ask" data-view="ask" aria-selected="false" aria-controls="view-ask" tabindex="-1">Ask</a>
@@ -369,7 +370,103 @@
       </div>
     </section>
 
-    <!-- View 3: Predict -->
+    <!-- View 3: Analysis -->
+    <section id="view-analysis" class="view-panel hidden" role="tabpanel" aria-labelledby="dtab-analysis" data-view="analysis">
+      <div class="an-wrap">
+        <div class="section-head">
+          <div class="an-head-left">
+            <h2 id="an-heading">Analysis</h2>
+            <span id="an-powerplay-chip" class="pp-chip tabular hidden">Powerplay 0/0</span>
+          </div>
+          <div class="segmented" role="group" aria-label="Choose innings for analysis">
+            <button type="button" id="an-inn-1" class="seg-btn" data-an-innings="1" aria-pressed="true">Bhopal Blazers</button>
+            <button type="button" id="an-inn-2" class="seg-btn" data-an-innings="2" aria-pressed="false">Jaipur Thunder</button>
+          </div>
+        </div>
+
+        <div id="an-loading" class="skeleton-wrap">
+          <div class="skeleton sk-item"></div>
+          <div class="skeleton sk-item"></div>
+        </div>
+
+        <div id="an-error" class="state-box hidden">
+          <p class="msg-error">Could not load analysis charts.</p>
+          <button type="button" id="an-retry" class="btn btn-secondary btn-sm">Retry</button>
+        </div>
+
+        <p id="an-empty" class="empty-state hidden">Charts start after the first over</p>
+
+        <div id="an-content" class="an-grid hidden">
+          <figure class="card chart-card" aria-labelledby="an-overs-title">
+            <div class="card-head">
+              <h3 id="an-overs-title" class="chart-title">Runs per over</h3>
+              <button type="button" class="btn btn-secondary btn-sm" data-toggle-table="an-overs-table-wrap" aria-expanded="false">Show as table</button>
+            </div>
+            <svg id="an-overs-svg" class="chart-svg" viewBox="0 0 600 220" role="img" aria-label="Runs per over bar chart"></svg>
+            <figcaption id="an-overs-cap" class="chart-cap"></figcaption>
+            <div id="an-overs-table-wrap" class="table-scroll hidden">
+              <table class="sc-table">
+                <caption class="sr-only">Runs per over data</caption>
+                <thead><tr><th scope="col">Over</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Wkts</th><th scope="col" class="num">Balls</th><th scope="col">Bowler</th></tr></thead>
+                <tbody id="an-overs-tbody"></tbody>
+              </table>
+            </div>
+          </figure>
+
+          <figure class="card chart-card" aria-labelledby="an-worm-title">
+            <div class="card-head">
+              <h3 id="an-worm-title" class="chart-title">Worm</h3>
+              <button type="button" class="btn btn-secondary btn-sm" data-toggle-table="an-worm-table-wrap" aria-expanded="false">Show as table</button>
+            </div>
+            <svg id="an-worm-svg" class="chart-svg" viewBox="0 0 600 230" role="img" aria-label="Cumulative runs worm chart"></svg>
+            <div id="an-worm-legend" class="chart-legend"></div>
+            <figcaption id="an-worm-cap" class="chart-cap"></figcaption>
+            <div id="an-worm-table-wrap" class="table-scroll hidden">
+              <table class="sc-table">
+                <caption class="sr-only">Cumulative runs per over</caption>
+                <thead><tr><th scope="col">Over</th><th scope="col" class="num">Selected</th><th scope="col" class="num">Other</th></tr></thead>
+                <tbody id="an-worm-tbody"></tbody>
+              </table>
+            </div>
+          </figure>
+
+          <figure class="card chart-card" aria-labelledby="an-rates-title">
+            <div class="card-head">
+              <h3 id="an-rates-title" class="chart-title">Run rate</h3>
+              <button type="button" class="btn btn-secondary btn-sm" data-toggle-table="an-rates-table-wrap" aria-expanded="false">Show as table</button>
+            </div>
+            <svg id="an-rates-svg" class="chart-svg" viewBox="0 0 600 210" role="img" aria-label="Run rate per over line chart"></svg>
+            <div id="an-rates-legend" class="chart-legend"></div>
+            <figcaption id="an-rates-cap" class="chart-cap"></figcaption>
+            <div id="an-rates-table-wrap" class="table-scroll hidden">
+              <table class="sc-table">
+                <caption class="sr-only">Run rate data</caption>
+                <thead><tr><th scope="col">Over</th><th scope="col" class="num">CRR</th><th scope="col" class="num">RRR</th></tr></thead>
+                <tbody id="an-rates-tbody"></tbody>
+              </table>
+            </div>
+          </figure>
+
+          <figure class="card chart-card" aria-labelledby="an-part-title">
+            <div class="card-head">
+              <h3 id="an-part-title" class="chart-title">Partnerships</h3>
+              <button type="button" class="btn btn-secondary btn-sm" data-toggle-table="an-part-table-wrap" aria-expanded="false">Show as table</button>
+            </div>
+            <div id="an-part-list" class="part-list"></div>
+            <figcaption id="an-part-cap" class="chart-cap"></figcaption>
+            <div id="an-part-table-wrap" class="table-scroll hidden">
+              <table class="sc-table">
+                <caption class="sr-only">Partnerships data</caption>
+                <thead><tr><th scope="col">Wicket</th><th scope="col">Batters</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Balls</th></tr></thead>
+                <tbody id="an-part-tbody"></tbody>
+              </table>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 4: Predict -->
     <section id="view-predict" class="view-panel hidden" role="tabpanel" aria-labelledby="dtab-predict" data-view="predict">
       <div class="predict-grid">
         <section class="card" aria-labelledby="pred-heading">
@@ -579,7 +676,11 @@
     </a>
     <a href="#scorecard" class="nav-tab" role="tab" data-view="scorecard" aria-selected="false" aria-controls="view-scorecard" tabindex="-1">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-      <span>Scorecard</span>
+      <span>Score</span>
+    </a>
+    <a href="#analysis" class="nav-tab" role="tab" data-view="analysis" aria-selected="false" aria-controls="view-analysis" tabindex="-1">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>
+      <span>Charts</span>
     </a>
     <a href="#predict" class="nav-tab" role="tab" data-view="predict" aria-selected="false" aria-controls="view-predict" tabindex="-1">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8"/></svg>

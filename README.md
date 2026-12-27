@@ -115,6 +115,7 @@ All authenticated routes expect `Authorization: Bearer <token>`.
 | `GET /api/matches` | Public | — | `200 { matches: [{ id, title, venue, format, toss, status, currentCycle, currentInnings, currentOver, battingTeam, bowlingTeam, striker, nonStriker, bowler, partnership, target, requiredRunRate, ballsRemaining, chaseStatus, lastResult, score }] }` |
 | `GET /api/matches/:id/balls` | Public | `?since=<seq>` (default `0`), optional `&last=<N>` (max `200`) | `200 { balls: [...] }` in ascending `seq` order (`404` unknown match) |
 | `GET /api/matches/:id/scorecard` | Public | optional `?innings=<1\|2>&cycle=<N>` | `200 { matchId, cycle, innings, complete, total, batting, yetToBat, bowling, extras, fallOfWickets, currentOver }` (1s cache) |
+| `GET /api/matches/:id/analysis` | Public | optional `?cycle=<N>&innings=<1\|2>` | `200 { matchId, cycle, innings, battingTeam, otherTeam, target, complete, total, overs, worm, rates, partnerships, powerplay, milestones }` (1s cache; charts are computed from SQL, never by the AI) |
 | `GET /api/matches/:id/summaries` | Public | `?limit=3` (max `20`) | `200 { summaries: [{ cycle, innings, highlights, createdAt }] }` (`404` unknown match) |
 | `GET /api/admin/llm-status` | Admin | — | `200 { day, callsToday, limits, breakerOpen, breakerUntil, lastErrorStatus }` (no secrets) |
 | `POST /api/matches/:id/simulate` | Admin | — | `200 { status: "ok", ball }` (`401` no token, `403` fan, `404` unknown match) |

@@ -71,7 +71,10 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
 - `GET /api/matches/:id/balls?since=<seq>` (optional `&last=<N>`, max `200`)
   - Returns every ball strictly after `seq` in ascending `seq` order. If `last=<N>` is provided, returns only the most recent `N` balls (capped at `200`) in ascending `seq` order.
 - `GET /api/matches/:id/scorecard?innings=<n>&cycle=<c>`
-  - Defaults to current `cycle` and `innings` from `getCurrentState`. Returns `{ matchId, cycle, innings, complete, total, batting, bowling, extras, fallOfWickets, currentOver }` (`404` unknown match, `400` invalid params).
+  - Defaults to current `cycle` and `innings` from `getCurrentState`. Returns `{ matchId, cycle, innings, complete, total, batting, yetToBat, bowling, extras, fallOfWickets, currentOver }` (`404` unknown match, `400` invalid params).
+- `GET /api/matches/:id/analysis?cycle=<c>&innings=<n>`
+  - Defaults to current `cycle` and `innings` from `getCurrentState`; 1 s in-memory cache; `404` unknown match, `400` invalid params. Charts are computed from SQL and code, never by the AI.
+  - Returns `{ matchId, cycle, innings, battingTeam, otherTeam, target, complete, total, overs, worm: { selected, other }, rates, partnerships, powerplay, milestones }`. Extras (wides and no-balls) count once inside the active over and active partnership; legacy balls (`batting_team NULL`) are ignored safely.
 - `GET /api/matches/:id/summaries?limit=3`
   - Returns the latest innings summaries (`{ "summaries": [ { "cycle": 1, "innings": 1, "highlights": ["...", "...", "..."], "createdAt": "..." } ] }`, `404` for unknown match).
   - **Response (`200`)**:
