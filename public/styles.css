@@ -148,6 +148,13 @@ a:hover { text-decoration: underline; }
   font-weight: 800;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 460px) {
+  .brand-live-word { display: none; }
+  .topbar-inner { padding: var(--sp-2) var(--sp-3); gap: 6px; }
+  .topbar-actions { gap: 6px; }
 }
 .topbar-actions {
   display: flex;
