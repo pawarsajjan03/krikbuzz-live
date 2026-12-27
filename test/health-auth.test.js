@@ -10,7 +10,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-only';
 describe('Health, database, and auth', () => {
   let server;
   let baseUrl;
-  const testEmail = `fan-${Date.now()}@example.com`;
+  const testEmail = `fan-${Date.now()}@test.invalid`;
   const testPassword = 'password123';
   let fanToken;
 

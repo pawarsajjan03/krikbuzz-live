@@ -67,13 +67,13 @@ describe('Matches, balls, and simulator API', () => {
   const testMatchId = `test-match-${Date.now()}`;
   const fanToken = signToken({
     id: '00000000-0000-0000-0000-000000000001',
-    email: 'fan@example.com',
+    email: 'fan@test.invalid',
     name: 'Fan',
     role: 'fan',
   });
   const adminToken = signToken({
     id: '00000000-0000-0000-0000-000000000002',
-    email: 'admin@example.com',
+    email: 'admin@test.invalid',
     name: 'Admin',
     role: 'admin',
   });

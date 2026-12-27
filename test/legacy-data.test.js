@@ -14,7 +14,7 @@ describe('Legacy data handling (batting_team NULL)', () => {
   let server;
   let baseUrl;
   const matchId = `legacy-match-${Date.now()}`;
-  const userEmail = `legacy-fan-${Date.now()}@example.com`;
+  const userEmail = `legacy-fan-${Date.now()}@test.invalid`;
   let userId;
 
   before(async () => {

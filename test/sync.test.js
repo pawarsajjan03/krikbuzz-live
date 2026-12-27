@@ -18,7 +18,7 @@ describe('Live scoreboard, predictions, and ask sync', () => {
   let baseUrl;
   let wsBaseUrl;
   const matchId = `sync-match-${Date.now()}`;
-  const userEmail = `syncfan-${Date.now()}@example.com`;
+  const userEmail = `syncfan-${Date.now()}@test.invalid`;
   let userId;
   let userToken;
 

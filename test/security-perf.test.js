@@ -68,7 +68,7 @@ describe('Security & performance hardening', () => {
     const tooBig = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'a@b.com', password: 'x'.repeat(11_000) }),
+      body: JSON.stringify({ email: 'a@test.invalid', password: 'x'.repeat(11_000) }),
     });
     assert.equal(tooBig.status, 413);
   });
@@ -88,7 +88,7 @@ describe('Security & performance hardening', () => {
   });
 
   it('rate limits failed logins (10 / 15m) with 429 and Retry-After', async () => {
-    const email = `rl-${Date.now()}@example.com`;
+    const email = `rl-${Date.now()}@test.invalid`;
     for (let i = 0; i < 10; i += 1) {
       const r = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',

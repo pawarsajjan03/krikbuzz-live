@@ -21,13 +21,13 @@ describe('AI quota protection', () => {
   let baseUrl;
   const fanToken = signToken({
     id: '00000000-0000-0000-0000-000000000011',
-    email: 'fan@example.com',
+    email: 'fan@test.invalid',
     name: 'Fan',
     role: 'fan',
   });
   const adminToken = signToken({
     id: '00000000-0000-0000-0000-000000000012',
-    email: 'admin@example.com',
+    email: 'admin@test.invalid',
     name: 'Admin',
     role: 'admin',
   });

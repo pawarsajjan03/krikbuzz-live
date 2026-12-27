@@ -58,7 +58,7 @@ describe('Fan chat API, rate limit, and WS broadcast', () => {
   let baseUrl;
   let wsBaseUrl;
   const testMatchId = `chat-match-${Date.now()}`;
-  const userEmail = `chatfan-${Date.now()}@example.com`;
+  const userEmail = `chatfan-${Date.now()}@test.invalid`;
   let userToken;
   let userId;
   let llmMode = 'allow';

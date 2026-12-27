@@ -46,9 +46,9 @@ describe('Predictions and leaderboard API', () => {
   let wsBaseUrl;
   const testMatchId = `pred-match-${Date.now()}`;
   const users = [
-    { email: `p1-${Date.now()}@example.com`, name: 'Alice' },
-    { email: `p2-${Date.now()}@example.com`, name: 'Bob' },
-    { email: `p3-${Date.now()}@example.com`, name: 'Charlie' },
+    { email: `p1-${Date.now()}@test.invalid`, name: 'Alice' },
+    { email: `p2-${Date.now()}@test.invalid`, name: 'Bob' },
+    { email: `p3-${Date.now()}@test.invalid`, name: 'Charlie' },
   ];
 
   before(async () => {

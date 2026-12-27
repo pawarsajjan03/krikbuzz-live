@@ -52,7 +52,7 @@ describe('Commentary number-word and over guardrails', () => {
 
 describe('Hardening: missed over scoring & monotonic last_seq', () => {
   const matchId = `harden-match-${Date.now()}`;
-  const userEmail = `harden-${Date.now()}@example.com`;
+  const userEmail = `harden-${Date.now()}@test.invalid`;
   let userId;
 
   before(async () => {
