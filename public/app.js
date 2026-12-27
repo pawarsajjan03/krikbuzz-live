@@ -23,12 +23,26 @@
     listening: false,
     recognition: null,
     offlineMode: false,
-    matchTab: 'summary',
+    activeView: 'live',
     scInnings: null,
     lastScFetch: 0,
     scTimer: null,
     commentaryFilter: 'all',
   };
+
+  const VIEWS = ['live', 'scorecard', 'predict', 'chat', 'ask'];
+
+  function readInitialView() {
+    const hashView = window.location.hash.replace(/^#/, '').toLowerCase();
+    if (VIEWS.includes(hashView)) return hashView;
+    try {
+      const saved = localStorage.getItem('krikbuzz_view');
+      if (VIEWS.includes(saved)) return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return 'live';
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -163,14 +177,66 @@
     $('offline-banner').classList.toggle('hidden', !showOffline);
   }
 
-  // Mobile Tabs
-  function switchTab(target) {
-    document.querySelectorAll('.nav-tab').forEach((btn) => {
-      btn.setAttribute('aria-selected', String(btn.dataset.target === target));
+  // Five-view hash routing (#live, #scorecard, #predict, #chat, #ask)
+  function switchView(target, { updateHash = true } = {}) {
+    const view = VIEWS.includes(target) ? target : 'live';
+    state.activeView = view;
+
+    document.querySelectorAll('.view-tab, .nav-tab').forEach((tab) => {
+      const selected = tab.dataset.view === view;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
     });
-    document.querySelectorAll('.tab-panel').forEach((p) => {
-      p.classList.toggle('active', p.dataset.tab === target);
+
+    document.querySelectorAll('.view-panel').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.view !== view);
     });
+
+    if (updateHash && window.location.hash !== `#${view}`) {
+      try {
+        history.replaceState(null, '', `#${view}`);
+      } catch {
+        window.location.hash = `#${view}`;
+      }
+    }
+
+    try {
+      localStorage.setItem('krikbuzz_view', view);
+    } catch {
+      // Ignore storage error
+    }
+
+    if (view === 'scorecard') {
+      loadScorecard({ innings: state.scInnings ?? state.score?.innings ?? 1 });
+    }
+  }
+
+  function setupStickyCompactBand() {
+    const band = $('match-band');
+    const compact = $('compact-band');
+    if (!band || !compact) return;
+
+    const setCompact = (show) => {
+      compact.classList.toggle('hidden', !show);
+      compact.setAttribute('aria-hidden', String(!show));
+    };
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          setCompact(!entry.isIntersecting && window.scrollY > 40);
+        },
+        { rootMargin: '-48px 0px 0px 0px', threshold: 0 }
+      );
+      observer.observe(band);
+    } else {
+      window.addEventListener(
+        'scroll',
+        () => setCompact(window.scrollY > band.offsetHeight),
+        { passive: true }
+      );
+    }
   }
 
   // Scoreboard & Over Chips (server-authoritative only)
@@ -220,10 +286,17 @@
     $('innings-badge').textContent = s.battingTeam
       ? `${s.battingTeam} · Inn ${s.innings}`
       : `Innings ${s.innings}`;
-    $('cycle-label').textContent = `Cycle ${s.cycle ?? 1}`;
     $('score-runs-wkts').textContent = `${s.runs}/${s.wickets}`;
     $('score-overs').textContent = s.overs;
     $('score-rr').textContent = Number(s.runRate || 0).toFixed(2);
+
+    const compactTeams = s.battingTeam && s.bowlingTeam
+      ? `${s.battingTeam} vs ${s.bowlingTeam}`
+      : (s.title || 'Krikbuzz Live');
+    $('compact-teams').textContent = compactTeams;
+    $('compact-score').textContent = `${s.runs}/${s.wickets}`;
+    $('compact-overs').textContent = s.overs;
+    $('compact-rr').textContent = Number(s.runRate || 0).toFixed(2);
 
     const chaseEl = $('chase-status');
     if (s.innings === 2 && s.chaseStatus) {
@@ -470,19 +543,14 @@
     }
   }
 
-  // Match sub-tabs (Summary / Scorecard / Commentary) with arrow-key support
-  function switchMatchTab(target) {
-    state.matchTab = target;
-    document.querySelectorAll('.match-tab').forEach((btn) => {
-      const selected = btn.dataset.matchTab === target;
-      btn.setAttribute('aria-selected', String(selected));
-      btn.tabIndex = selected ? 0 : -1;
-    });
-    document.querySelectorAll('.match-subpanel').forEach((panel) => {
-      panel.classList.toggle('hidden', panel.id !== `mpanel-${target}`);
-    });
-    if (target === 'scorecard') {
-      loadScorecard({ innings: state.scInnings ?? state.score?.innings ?? 1 });
+  // Kept as no-op alias if called externally; view routing handled by switchView()
+  function wireBrandHome() {
+    const brand = document.querySelector('.brand-wrap');
+    if (brand) {
+      brand.addEventListener('click', (e) => {
+        e.preventDefault();
+        switchView('live');
+      });
     }
   }
 
@@ -497,7 +565,7 @@
       return;
     }
     $('perf-empty').classList.add('hidden');
-    $('perf-scope').textContent = `Innings ${data.innings} · Cycle ${data.cycle}`;
+    $('perf-scope').textContent = `Innings ${data.innings}`;
 
     const bestBat = [...(data.batting || [])].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
     const bestBowl = [...(data.bowling || [])].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
@@ -692,7 +760,7 @@
     if (!summary || !Array.isArray(summary.highlights) || summary.highlights.length === 0) {
       return;
     }
-    $('summary-scope').textContent = `Innings ${summary.innings} · Cycle ${summary.cycle}`;
+    $('summary-scope').textContent = `Innings ${summary.innings}`;
     const list = $('summary-list');
     list.textContent = '';
     for (const h of summary.highlights.slice(0, 3)) {
@@ -1069,34 +1137,44 @@
     }
   }
 
-  // Leaderboard
+  // Leaderboard (full top 10 in Predict, compact top 5 in Live)
+  function populateLeaderboardList(listEl, rows, limit) {
+    listEl.textContent = '';
+    for (const row of rows.slice(0, limit)) {
+      const isMe = state.user && row.name === state.user.name;
+      const li = el('li', isMe ? 'is-me' : '');
+      const left = el('div', 'lb-left');
+      left.append(
+        el('span', 'lb-rank tabular', String(row.rank)),
+        el('span', 'lb-avatar', initials(row.name)),
+        el('span', '', row.name)
+      );
+      li.append(left, el('strong', 'tabular', `${row.points} pts`));
+      listEl.appendChild(li);
+    }
+  }
+
   function renderLeaderboard(rows) {
     $('lb-loading').classList.add('hidden');
     $('lb-error').classList.add('hidden');
     $('lb-retry').classList.add('hidden');
 
+    const safeRows = rows || [];
     const list = $('lb-list');
-    list.textContent = '';
+    const top5List = $('lb-top5-list');
 
-    if (!rows || rows.length === 0) {
+    if (safeRows.length === 0) {
+      list.textContent = '';
+      top5List.textContent = '';
       $('lb-empty').classList.remove('hidden');
+      $('lb-top5-empty').classList.remove('hidden');
       return;
     }
 
     $('lb-empty').classList.add('hidden');
-    for (const row of rows.slice(0, 10)) {
-      const isMe = state.user && row.name === state.user.name;
-      const li = el('li', isMe ? 'is-me' : '');
-      const left = el('div', 'lb-left');
-      const rankTxt = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : String(row.rank);
-      left.append(
-        el('span', 'lb-rank', rankTxt),
-        el('span', 'lb-avatar', initials(row.name)),
-        el('span', '', row.name)
-      );
-      li.append(left, el('strong', 'tabular', `${row.points} pts`));
-      list.appendChild(li);
-    }
+    $('lb-top5-empty').classList.add('hidden');
+    populateLeaderboardList(list, safeRows, 10);
+    populateLeaderboardList(top5List, safeRows, 5);
   }
 
   async function loadLeaderboard() {
@@ -1306,8 +1384,41 @@
     showToast('Logged out');
   });
 
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.target));
+  const wireTabList = (selector) => {
+    const tabs = [...document.querySelectorAll(selector)];
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', (e) => {
+        e.preventDefault();
+        switchView(tab.dataset.view);
+      });
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        tabs[nextIdx].focus();
+        switchView(tabs[nextIdx].dataset.view);
+      });
+    });
+  };
+  wireTabList('.view-tab');
+  wireTabList('.nav-tab');
+
+  document.querySelectorAll('[data-view-jump]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchView(link.dataset.viewJump);
+    });
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hashView = window.location.hash.replace(/^#/, '').toLowerCase();
+    if (VIEWS.includes(hashView) && hashView !== state.activeView) {
+      switchView(hashView, { updateHash: false });
+    }
   });
 
   $('auth-form').addEventListener('submit', async (e) => {
@@ -1462,17 +1573,7 @@
   $('lb-retry').addEventListener('click', loadLeaderboard);
   $('chat-retry').addEventListener('click', loadChat);
 
-  const matchTabs = [...document.querySelectorAll('.match-tab')];
-  matchTabs.forEach((btn, idx) => {
-    btn.addEventListener('click', () => switchMatchTab(btn.dataset.matchTab));
-    btn.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      e.preventDefault();
-      const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + matchTabs.length) % matchTabs.length;
-      matchTabs[nextIdx].focus();
-      switchMatchTab(matchTabs[nextIdx].dataset.matchTab);
-    });
-  });
+  wireBrandHome();
 
   document.querySelectorAll('[data-sc-innings]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1499,7 +1600,8 @@
 
   // Boot
   initTheme();
-  switchTab('match');
+  switchView(readInitialView());
+  setupStickyCompactBand();
   setupVoiceAsk();
   registerServiceWorker();
   loadAuth();
