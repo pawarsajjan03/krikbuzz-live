@@ -90,6 +90,7 @@ export function computeScorecard(
     innings = 1,
     battingTeam = null,
     bowlingTeam = null,
+    battingOrder = [],
     target = null,
   } = {}
 ) {
@@ -268,6 +269,11 @@ export function computeScorecard(
       nonStriker: b.non_striker ?? b.nonStriker ?? null,
     }));
 
+  const battedNames = new Set(batting.map((b) => b.name));
+  const yetToBat = Array.isArray(battingOrder)
+    ? battingOrder.filter((name) => !battedNames.has(name))
+    : [];
+
   return {
     matchId,
     cycle,
@@ -278,6 +284,7 @@ export function computeScorecard(
     complete,
     total,
     batting,
+    yetToBat,
     bowling,
     extras: {
       wides,

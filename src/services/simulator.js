@@ -3,6 +3,7 @@ import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
 import { deriveInningsState, isLegacyBall, selectNextBowler } from './inningsEngine.js';
+import { getLastMatchResult } from './matchState.js';
 import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 import { generateAndSaveInningsSummary } from './summary.js';
@@ -307,6 +308,7 @@ export async function generateNextBall(matchId) {
   }
 
   const ball = formatBall(savedRow);
+  const lastResult = await getLastMatchResult(matchId, savedRow.cycle ?? 1).catch(() => null);
   matchEvents.emit('ball', ball);
   matchEvents.emit('score', {
     matchId,
@@ -331,6 +333,7 @@ export async function generateNextBall(matchId) {
     requiredRunRate: stateAfter.requiredRunRate,
     ballsRemaining: stateAfter.ballsRemaining,
     chaseStatus: stateAfter.chaseStatus,
+    lastResult,
   });
 
   generateAndSaveCommentary(ball, scoreAfter).catch((err) =>

@@ -55,6 +55,7 @@ router.get('/', async (_req, res) => {
           requiredRunRate: state.requiredRunRate,
           ballsRemaining: state.ballsRemaining,
           chaseStatus: state.chaseStatus,
+          lastResult: state.lastResult,
           score: state.score,
         };
       })
@@ -191,6 +192,7 @@ router.get('/:id/scorecard', async (req, res) => {
       innings,
       battingTeam: ballsRes.rows[0]?.batting_team || teams.battingTeam,
       bowlingTeam: teams.bowlingTeam,
+      battingOrder: teams.batters,
       target,
     });
     scorecardCache.set(cacheKey, payload);

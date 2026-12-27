@@ -1,7 +1,23 @@
 import { getInningsTeams, MATCH_CONFIG } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
-import { deriveInningsState } from './inningsEngine.js';
+import { computeLastMatchResult, deriveInningsState } from './inningsEngine.js';
 import { computeScoreboard } from './scoreboard.js';
+
+export async function getLastMatchResult(matchId, currentCycle, client = getPool()) {
+  if (!Number.isInteger(currentCycle) || currentCycle <= 1) {
+    return null;
+  }
+
+  const prevRes = await client.query(
+    `SELECT innings, batting_team, runs, extras, is_legal, is_wicket
+     FROM balls
+     WHERE match_id = $1 AND cycle = $2
+     ORDER BY seq ASC`,
+    [matchId, currentCycle - 1]
+  );
+
+  return computeLastMatchResult(prevRes.rows);
+}
 
 /**
  * Single source of truth for a match's current cycle, innings, over, scoreboard,
@@ -58,6 +74,7 @@ export async function getCurrentState(matchId, client = getPool()) {
       nonStriker: emptyEngine.nonStriker,
       bowler: emptyEngine.bowler,
       partnership: emptyEngine.partnership,
+      lastResult: null,
       score: {
         cycle,
         innings,
@@ -102,7 +119,10 @@ export async function getCurrentState(matchId, client = getPool()) {
     }
   }
 
-  const engine = deriveInningsState(balls, teams, { target });
+  const [engine, lastResult] = await Promise.all([
+    Promise.resolve(deriveInningsState(balls, teams, { target })),
+    getLastMatchResult(matchId, cycle, client),
+  ]);
 
   return {
     match,
@@ -124,6 +144,7 @@ export async function getCurrentState(matchId, client = getPool()) {
     requiredRunRate: engine.requiredRunRate,
     ballsRemaining: engine.ballsRemaining,
     chaseStatus: engine.chaseStatus,
+    lastResult,
     score: {
       ...score,
       cycle,

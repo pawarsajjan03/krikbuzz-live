@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getInningsTeams, MATCH_CONFIG } from '../src/config/matchConfig.js';
 import {
   computeChaseInfo,
+  computeLastMatchResult,
   deriveInningsState,
   MAX_OVERS_PER_BOWLER,
   selectNextBowler,
@@ -309,5 +310,22 @@ describe('Match config and innings engine (MUST rules)', () => {
     assert.equal(card.total.wickets, 1);
     assert.equal(card.bowling[0].wickets, 0);
     assert.equal(card.batting[0].dismissal, runOut.dismissalText);
+  });
+
+  it('computes lastResult from a finished previous cycle', () => {
+    const prevCycle = [
+      { innings: 1, batting_team: 'Bhopal Blazers', runs: 12, extras: 0, is_legal: true, is_wicket: false },
+      ...Array.from({ length: 10 }, () => ({
+        innings: 1, batting_team: 'Bhopal Blazers', runs: 0, extras: 0, is_legal: true, is_wicket: true,
+      })),
+      { innings: 2, batting_team: 'Jaipur Thunder', runs: 13, extras: 0, is_legal: true, is_wicket: false },
+    ];
+    assert.equal(computeLastMatchResult(prevCycle), 'Jaipur Thunder won by 10 wickets');
+
+    // Incomplete second innings returns null
+    const incomplete = prevCycle.slice(0, -1).concat([
+      { innings: 2, batting_team: 'Jaipur Thunder', runs: 4, extras: 0, is_legal: true, is_wicket: false },
+    ]);
+    assert.equal(computeLastMatchResult(incomplete), null);
   });
 });

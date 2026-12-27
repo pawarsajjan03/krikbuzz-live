@@ -155,6 +155,10 @@ describe('GET /api/matches/:id/scorecard endpoint', () => {
     assert.equal(sc.bowling.length, 1);
     assert.equal(sc.fallOfWickets.length, 1);
     assert.equal(sc.currentOver.length, 3);
+    assert.ok(Array.isArray(sc.yetToBat));
+    assert.equal(sc.yetToBat.length, 9);
+    assert.ok(!sc.yetToBat.includes('Aarav Deshmukh'));
+    assert.ok(!sc.yetToBat.includes('Rohan Kulkarni'));
 
     const badInn = await fetch(`${baseUrl}/api/matches/${matchId}/scorecard?innings=3`);
     assert.equal(badInn.status, 400);

@@ -83,8 +83,8 @@ export async function buildMatchFacts(matchId, question = '') {
   }
 
   const scopeLabel = explicit
-    ? `In innings ${innings} of the current cycle`
-    : `In the current innings (innings ${innings}, cycle ${cycle})`;
+    ? `In innings ${innings}`
+    : 'In this innings';
 
   const batsmanMap = new Map();
   const bowlerMap = new Map();
@@ -207,7 +207,7 @@ export function answerFromRules(question, facts) {
       return `${scopeLabel}, no deliveries have been bowled yet.`;
     }
     const top = bowlers[0];
-    return `${scopeLabel}, ${top.name} has the most wickets with ${top.wickets} wicket(s) for ${top.runsConceded} runs in ${top.overs} overs.`;
+    return `${scopeLabel}, ${top.name} has the most wickets with ${top.wickets} wicket${top.wickets === 1 ? '' : 's'} for ${top.runsConceded} runs in ${top.overs} overs.`;
   }
 
   if (/\b(run\s*rate|current\s*rr|crr)\b/.test(q)) {
@@ -252,11 +252,11 @@ export function answerFromRules(question, facts) {
   }
 
   if (/\b(how\s*many\s*fours|number\s*of\s*fours|total\s*fours)\b/.test(q)) {
-    return `${scopeLabel}, there have been ${totals.fours} four(s).`;
+    return `${scopeLabel}, there ${totals.fours === 1 ? 'has been 1 four' : `have been ${totals.fours} fours`}.`;
   }
 
   if (/\b(how\s*many\s*sixes|number\s*of\s*sixes|total\s*sixes)\b/.test(q)) {
-    return `${scopeLabel}, there have been ${totals.sixes} six(es).`;
+    return `${scopeLabel}, there ${totals.sixes === 1 ? 'has been 1 six' : `have been ${totals.sixes} sixes`}.`;
   }
 
   return null;

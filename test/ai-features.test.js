@@ -310,7 +310,8 @@ describe('Ask the match (M6b) tests', () => {
     const data = await res.json();
     assert.match(data.answer, /Kabir Nair/);
     assert.match(data.answer, /10 runs/);
-    assert.match(data.answer, /current innings/i);
+    assert.match(data.answer, /^In this innings,/i);
+    assert.ok(!/cycle/i.test(data.answer));
   });
 
   it('returns refusal for unanswerable questions and invented numbers', async () => {
@@ -324,7 +325,7 @@ describe('Ask the match (M6b) tests', () => {
     assert.equal((await weather.json()).answer, ASK_REFUSAL);
 
     // Even if LLM invents 500 runs (e.g. via prompt injection), guardrail replaces it with refusal
-    mockLlmAnswer = { answer: 'In the current innings, Kabir Nair has 500 runs.' };
+    mockLlmAnswer = { answer: 'In this innings, Kabir Nair has 500 runs.' };
     const injected = await fetch(`${baseUrl}/api/matches/${testMatchId}/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

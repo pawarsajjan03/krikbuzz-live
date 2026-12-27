@@ -1,5 +1,5 @@
 import { getInningsTeams } from '../config/matchConfig.js';
-import { MAX_LEGAL_BALLS } from './scoreboard.js';
+import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 
 export const MAX_OVERS_PER_BOWLER = 4;
 
@@ -72,6 +72,47 @@ export function computeChaseInfo({
   }
 
   return { target, runsNeeded, ballsRemaining, requiredRunRate, status };
+}
+
+/**
+ * Pure function returning the result string for a finished previous cycle
+ * (e.g. "Jaipur Thunder won by 4 wickets"), or null if incomplete/absent.
+ */
+export function computeLastMatchResult(prevCycleBalls = []) {
+  if (!Array.isArray(prevCycleBalls) || prevCycleBalls.length === 0) {
+    return null;
+  }
+
+  const inn1Balls = prevCycleBalls.filter((b) => b.innings === 1);
+  const inn2Balls = prevCycleBalls.filter((b) => b.innings === 2);
+  if (inn1Balls.length === 0 || inn2Balls.length === 0) {
+    return null;
+  }
+
+  const inn1 = computeScoreboard(inn1Balls);
+  const inn2 = computeScoreboard(inn2Balls);
+  const target = inn1.runs + 1;
+  const finished =
+    inn2.wickets >= 10 ||
+    inn2.legalBalls >= MAX_LEGAL_BALLS ||
+    inn2.runs >= target;
+  if (!finished) {
+    return null;
+  }
+
+  const teamA = inn1Balls[0]?.batting_team || getInningsTeams(1).battingTeam;
+  const teamB = inn2Balls[0]?.batting_team || getInningsTeams(2).battingTeam;
+  const chase = computeChaseInfo({
+    innings: 2,
+    runs: inn2.runs,
+    wickets: inn2.wickets,
+    legalBalls: inn2.legalBalls,
+    target,
+    battingTeam: teamB,
+    bowlingTeam: teamA,
+  });
+
+  return chase ? chase.status : null;
 }
 
 /**
