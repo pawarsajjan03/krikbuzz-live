@@ -125,7 +125,7 @@ describe('Legacy data handling (batting_team NULL)', () => {
     assert.equal(nextBall.innings, 1);
     assert.equal(nextBall.over, 0);
     assert.equal(nextBall.seq, 21);
-    assert.equal(nextBall.battingTeam, 'Bhopal Blazers');
+    assert.equal(nextBall.battingTeam, 'India');
     assert.ok(nextBall.nonStriker);
 
     const matchRes = await pool.query('SELECT last_seq, current_cycle FROM matches WHERE id = $1', [matchId]);
@@ -185,5 +185,33 @@ describe('Legacy data handling (batting_team NULL)', () => {
 
     const userStillThere = await pool.query('SELECT id FROM users WHERE id = $1', [userId]);
     assert.equal(userStillThere.rowCount, 1);
+  });
+
+  it('treats balls from unconfigured teams like legacy balls and starts a fresh cycle', async () => {
+    const pool = getPool();
+    assert.equal(isLegacyBall({ batting_team: 'Bhopal Blazers' }), true);
+    assert.equal(isLegacyBall({ batting_team: 'India' }), false);
+    assert.equal(isLegacyBall({ batting_team: 'Australia' }), false);
+
+    // Insert a ball from an unconfigured previous team at seq 22 in cycle 4
+    await pool.query(
+      `INSERT INTO balls (
+         match_id, seq, cycle, innings, over, ball_in_over,
+         batsman, bowler, runs, extras, is_legal, is_wicket, batting_team
+       )
+       VALUES ($1, 22, 4, 1, 0, 2, 'OldBatter', 'OldBowler', 2, 0, true, false, 'Bhopal Blazers')`,
+      [matchId]
+    );
+    await pool.query('UPDATE matches SET last_seq = 22 WHERE id = $1', [matchId]);
+
+    const dry = await resetDemoData({ matchId, apply: false, pool, logger: () => {} });
+    assert.deepEqual(dry.legacyCycles, [4]);
+    assert.equal(dry.counts.balls, 1);
+
+    const nextBall = await generateNextBall(matchId);
+    assert.equal(nextBall.cycle, 5);
+    assert.equal(nextBall.innings, 1);
+    assert.equal(nextBall.seq, 23);
+    assert.equal(nextBall.battingTeam, 'India');
   });
 });

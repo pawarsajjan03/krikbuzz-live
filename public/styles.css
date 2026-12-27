@@ -30,8 +30,8 @@
   --accent-ink: #06210F;
   --wicket: #F87171;
   --extra: #FBBF24;
-  --team-a: #FB923C;
-  --team-b: #818CF8;
+  --team-a: #60A5FA;
+  --team-b: #EAB308;
 }
 
 @media (prefers-color-scheme: light) {
@@ -46,8 +46,8 @@
     --accent-ink: #FFFFFF;
     --wicket: #B91C1C;
     --extra: #92400E;
-    --team-a: #C2410C;
-    --team-b: #3730A3;
+    --team-a: #1D4ED8;
+    --team-b: #9A6700;
   }
 }
 
@@ -62,8 +62,8 @@
   --accent-ink: #FFFFFF;
   --wicket: #B91C1C;
   --extra: #92400E;
-  --team-a: #C2410C;
-  --team-b: #3730A3;
+  --team-a: #1D4ED8;
+  --team-b: #9A6700;
 }
 
 * { box-sizing: border-box; }

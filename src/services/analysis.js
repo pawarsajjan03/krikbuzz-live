@@ -1,3 +1,4 @@
+import { isLegacyBall } from './inningsEngine.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 
 export const POWERPLAY_OVERS = 6;
@@ -9,9 +10,7 @@ function formatOverString(legalBalls) {
 
 function filterModernBalls(rows) {
   if (!Array.isArray(rows)) return [];
-  return rows.filter(
-    (b) => b && (b.batting_team ?? b.battingTeam ?? null) !== null
-  );
+  return rows.filter((b) => b && !isLegacyBall(b));
 }
 
 function buildWormPoints(balls) {

@@ -1,12 +1,13 @@
 import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFIGURED_TEAMS } from '../src/config/matchConfig.js';
 import { closePool, getPool, initSchema } from '../src/db/pool.js';
 
 /**
- * Clean legacy demo data (balls with batting_team IS NULL, summaries/predictions
- * of those cycles, and old chat messages) for a single match without lowering
- * last_seq or touching users, ADMIN_EMAIL, or judge accounts.
+ * Clean legacy demo data (balls with batting_team IS NULL or not in CONFIGURED_TEAMS,
+ * summaries/predictions of those cycles, and old chat messages) for a single match
+ * without lowering last_seq or touching users, ADMIN_EMAIL, or judge accounts.
  *
  * Defaults to DRY RUN (apply = false).
  */
@@ -15,6 +16,7 @@ export async function resetDemoData({
   apply = false,
   pool = getPool(),
   logger = console.log,
+  configuredTeams = CONFIGURED_TEAMS,
 } = {}) {
   const client = await pool.connect();
 
@@ -43,17 +45,19 @@ export async function resetDemoData({
     const legacyCyclesRes = await client.query(
       `SELECT DISTINCT cycle
        FROM balls
-       WHERE match_id = $1 AND batting_team IS NULL
+       WHERE match_id = $1
+         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))
        ORDER BY cycle ASC`,
-      [matchId]
+      [matchId, configuredTeams]
     );
     const legacyCycles = legacyCyclesRes.rows.map((r) => r.cycle);
 
     const legacyBallsRes = await client.query(
       `SELECT COUNT(*)::int AS cnt
        FROM balls
-       WHERE match_id = $1 AND batting_team IS NULL`,
-      [matchId]
+       WHERE match_id = $1
+         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))`,
+      [matchId, configuredTeams]
     );
     const ballsCount = legacyBallsRes.rows[0].cnt;
 
@@ -80,8 +84,9 @@ export async function resetDemoData({
     const firstNewBallRes = await client.query(
       `SELECT MIN(created_at) AS first_new_at
        FROM balls
-       WHERE match_id = $1 AND batting_team IS NOT NULL`,
-      [matchId]
+       WHERE match_id = $1
+         AND batting_team = ANY($2::text[])`,
+      [matchId, configuredTeams]
     );
     const firstNewAt = firstNewBallRes.rows[0].first_new_at;
 
@@ -116,8 +121,8 @@ export async function resetDemoData({
 
     if (!apply) {
       logger(`DRY RUN for match "${matchId}" (nothing deleted):`);
-      logger(`  Legacy cycles (batting_team NULL): ${legacyCycles.length ? legacyCycles.join(', ') : 'none'}`);
-      logger(`  balls (batting_team NULL): ${counts.balls}`);
+      logger(`  Legacy cycles (NULL or unconfigured batting_team): ${legacyCycles.length ? legacyCycles.join(', ') : 'none'}`);
+      logger(`  balls (legacy / unconfigured team): ${counts.balls}`);
       logger(`  innings_summaries (legacy cycles): ${counts.summaries}`);
       logger(`  predictions (legacy cycles): ${counts.predictions}`);
       logger(`  chat_messages (${chatMode}): ${counts.chatMessages}`);
@@ -147,8 +152,9 @@ export async function resetDemoData({
 
     const db = await client.query(
       `DELETE FROM balls
-       WHERE match_id = $1 AND batting_team IS NULL`,
-      [matchId]
+       WHERE match_id = $1
+         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))`,
+      [matchId, configuredTeams]
     );
 
     let deletedChat = 0;

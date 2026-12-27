@@ -1,4 +1,4 @@
-import { getInningsTeams } from '../config/matchConfig.js';
+import { CONFIGURED_TEAMS, getInningsTeams } from '../config/matchConfig.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 
 export const MAX_OVERS_PER_BOWLER = 4;
@@ -22,7 +22,8 @@ function nextAvailableBatter(batters, startIdx, excluded) {
 }
 
 export function isLegacyBall(ball) {
-  return (ball?.batting_team ?? ball?.battingTeam ?? null) === null;
+  const team = ball?.batting_team ?? ball?.battingTeam ?? null;
+  return team === null || !CONFIGURED_TEAMS.includes(team);
 }
 
 export function isRunOutBall(ball) {
@@ -76,7 +77,7 @@ export function computeChaseInfo({
 
 /**
  * Pure function returning the result string for a finished previous cycle
- * (e.g. "Jaipur Thunder won by 4 wickets"), or null if incomplete/absent.
+ * (e.g. "Australia won by 4 wickets"), or null if incomplete/absent.
  */
 export function computeLastMatchResult(prevCycleBalls = []) {
   if (!Array.isArray(prevCycleBalls) || prevCycleBalls.length === 0) {

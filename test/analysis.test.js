@@ -25,10 +25,10 @@ describe('Analysis pure maths', () => {
             innings: 1,
             over: ov,
             ball_in_over: 1,
-            batsman: 'Aarav Deshmukh',
-            non_striker: 'Rohan Kulkarni',
-            bowler: 'Vikram Rathore',
-            batting_team: 'Bhopal Blazers',
+            batsman: 'Amit Patwardhan',
+            non_striker: 'Nitin Bhosale',
+            bowler: 'Grant Holbrook',
+            batting_team: 'India',
             runs: 0,
             extras: 1,
             is_legal: false,
@@ -41,10 +41,10 @@ describe('Analysis pure maths', () => {
           innings: 1,
           over: ov,
           ball_in_over: b,
-          batsman: ov < 3 ? 'Aarav Deshmukh' : 'Kabir Nair',
-          non_striker: 'Rohan Kulkarni',
-          bowler: ov % 2 === 0 ? 'Vikram Rathore' : 'Kartik Dubey',
-          batting_team: 'Bhopal Blazers',
+          batsman: ov < 3 ? 'Amit Patwardhan' : 'Sandeep Kelkar',
+          non_striker: 'Nitin Bhosale',
+          bowler: ov % 2 === 0 ? 'Grant Holbrook' : 'Nathaniel Caldwell',
+          batting_team: 'India',
           runs,
           extras: 0,
           is_legal: true,
@@ -56,13 +56,13 @@ describe('Analysis pure maths', () => {
     // Add 10 runs of legal balls in over 7 (inProgress!)
     inn1.push({
       seq: seq + 1, cycle: 1, innings: 1, over: 7, ball_in_over: 1,
-      batsman: 'Kabir Nair', non_striker: 'Rohan Kulkarni', bowler: 'Kartik Dubey',
-      batting_team: 'Bhopal Blazers', runs: 6, extras: 0, is_legal: true, is_wicket: false,
+      batsman: 'Sandeep Kelkar', non_striker: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell',
+      batting_team: 'India', runs: 6, extras: 0, is_legal: true, is_wicket: false,
     });
     inn1.push({
       seq: seq + 2, cycle: 1, innings: 1, over: 7, ball_in_over: 2,
-      batsman: 'Kabir Nair', non_striker: 'Rohan Kulkarni', bowler: 'Kartik Dubey',
-      batting_team: 'Bhopal Blazers', runs: 4, extras: 0, is_legal: true, is_wicket: false,
+      batsman: 'Sandeep Kelkar', non_striker: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell',
+      batting_team: 'India', runs: 4, extras: 0, is_legal: true, is_wicket: false,
     });
 
     // Inject a legacy ball (batting_team NULL) — must be ignored without crashing
@@ -75,8 +75,8 @@ describe('Analysis pure maths', () => {
       matchId: 'demo',
       cycle: 1,
       innings: 1,
-      battingTeam: 'Bhopal Blazers',
-      otherTeam: 'Jaipur Thunder',
+      battingTeam: 'India',
+      otherTeam: 'Australia',
       target: null,
     });
 
@@ -113,10 +113,10 @@ describe('Analysis pure maths', () => {
         innings: 2,
         over: Math.floor((i - 1) / 6),
         ball_in_over: ((i - 1) % 6) + 1,
-        batsman: 'Arjun Malhotra',
-        non_striker: 'Dhruv Bansal',
-        bowler: 'Ishaan Menon',
-        batting_team: 'Jaipur Thunder',
+        batsman: 'Callum Pritchard',
+        non_striker: 'Liam Whittaker',
+        bowler: 'Harshad Pendse',
+        batting_team: 'Australia',
         runs: 6,
         extras: 0,
         is_legal: true,
@@ -127,8 +127,8 @@ describe('Analysis pure maths', () => {
       matchId: 'demo',
       cycle: 1,
       innings: 2,
-      battingTeam: 'Jaipur Thunder',
-      otherTeam: 'Bhopal Blazers',
+      battingTeam: 'Australia',
+      otherTeam: 'India',
       target: 160,
     });
 
@@ -136,7 +136,7 @@ describe('Analysis pure maths', () => {
     assert.ok(a.rates[0].requiredRunRate > 0);
     assert.equal(a.milestones.length, 2);
     assert.equal(a.milestones[0].type, 'fifty');
-    assert.equal(a.milestones[0].batter, 'Arjun Malhotra');
+    assert.equal(a.milestones[0].batter, 'Callum Pritchard');
     assert.equal(a.milestones[1].type, 'hundred');
   });
 });
@@ -161,9 +161,9 @@ describe('GET /api/matches/:id/analysis endpoint', () => {
          batsman, non_striker, bowler, batting_team, runs, extras, is_legal, is_wicket
        )
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Aarav Deshmukh', 'Rohan Kulkarni', 'Vikram Rathore', 'Bhopal Blazers', 4, 0, true, false),
-         ($1, 2, 1, 1, 0, 2, 'Aarav Deshmukh', 'Rohan Kulkarni', 'Vikram Rathore', 'Bhopal Blazers', 0, 1, false, false),
-         ($1, 3, 1, 1, 0, 2, 'Aarav Deshmukh', 'Rohan Kulkarni', 'Vikram Rathore', 'Bhopal Blazers', 6, 0, true, false)`,
+         ($1, 1, 1, 1, 0, 1, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 4, 0, true, false),
+         ($1, 2, 1, 1, 0, 2, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 0, 1, false, false),
+         ($1, 3, 1, 1, 0, 2, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 6, 0, true, false)`,
       [matchId]
     );
 

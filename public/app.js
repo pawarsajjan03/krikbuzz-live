@@ -12,8 +12,8 @@
     ask: 'Ask - Krikbuzz Live',
   };
   const TEAM_NAMES = {
-    1: 'Bhopal Blazers',
-    2: 'Jaipur Thunder',
+    1: 'India',
+    2: 'Australia',
   };
 
   const state = {
@@ -329,7 +329,7 @@
 
     if (s.title) $('match-title').textContent = s.title;
     if (s.venue) $('match-venue').textContent = s.venue;
-    if (s.format) $('match-format').textContent = `${s.format} · Simulated feed`;
+    if (s.format) $('match-format').textContent = `${s.format} - Simulated feed - no real match data`;
     if (s.toss) {
       $('toss-line').textContent = s.toss;
       $('toss-line').classList.remove('hidden');

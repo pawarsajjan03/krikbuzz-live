@@ -10,7 +10,7 @@
   <meta property="og:title" content="Krikbuzz Live" />
   <meta property="og:description" content="Follow live balls, call the next over, chat with fans, and ask the scorebook." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E1318'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23FB923C'/%3E%3Cpath d='M10 10c4 4 8 8 12 12' stroke='%230E1318' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E1318'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%2360A5FA'/%3E%3Cpath d='M10 10c4 4 8 8 12 12' stroke='%230E1318' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <link rel="stylesheet" href="/styles.css" />
@@ -73,7 +73,7 @@
 
     <div id="compact-band" class="compact-band hidden" aria-hidden="true">
       <div class="compact-inner tabular">
-        <strong id="compact-teams" class="compact-teams">Bhopal Blazers vs Jaipur Thunder</strong>
+        <strong id="compact-teams" class="compact-teams">India vs Australia</strong>
         <span class="compact-score-wrap">
           <strong id="compact-score">0/0</strong>
           <span class="compact-muted">(<span id="compact-overs">0.0</span> ov · RR <span id="compact-rr">0.00</span>)</span>
@@ -107,16 +107,16 @@
       <div id="scoreboard-box" class="band-content hidden">
         <div class="band-header">
           <div class="band-title-row">
-            <h1 id="match-title" class="match-title">Bhopal Blazers vs Jaipur Thunder</h1>
+            <h1 id="match-title" class="match-title">India vs Australia</h1>
             <div class="band-title-badges">
               <span id="innings-badge" class="innings-badge">Inn 1</span>
               <span id="band-pp-chip" class="pp-chip tabular hidden">Powerplay 0/0</span>
               <details class="match-info-details">
                 <summary class="info-btn">Match info</summary>
                 <div class="info-popover">
-                  <p id="match-venue" class="info-line">Horizon Cricket Ground, Indore</p>
-                  <p id="match-format" class="info-line">T20 · Simulated feed</p>
-                  <p id="toss-line" class="info-line">Bhopal Blazers won the toss and chose to bat</p>
+                  <p id="match-venue" class="info-line">Wankhede Stadium, Mumbai</p>
+                  <p id="match-format" class="info-line">T20 - Simulated feed - no real match data</p>
+                  <p id="toss-line" class="info-line">India won the toss and chose to bat</p>
                   <p id="last-result" class="info-line hidden"></p>
                   <span id="cycle-label" class="hidden" aria-hidden="true">Cycle 1</span>
                 </div>
@@ -128,7 +128,7 @@
         <div class="band-zones">
           <!-- Left Zone: Team, Score, Overs/RR, Other team / Chase -->
           <div class="zone zone-score">
-            <div id="batting-team-name" class="batting-team">Bhopal Blazers</div>
+            <div id="batting-team-name" class="batting-team">India</div>
             <div class="score-line tabular">
               <span id="score-runs-wkts" class="score-hero">0/0</span>
               <span class="score-meta">
@@ -137,7 +137,7 @@
                 <span>RR <strong id="score-rr">0.00</strong></span>
               </span>
             </div>
-            <p id="other-team-line" class="other-team tabular">Jaipur Thunder yet to bat</p>
+            <p id="other-team-line" class="other-team tabular">Australia yet to bat</p>
             <p id="chase-status" class="chase-status hidden tabular"></p>
           </div>
 
@@ -266,8 +266,8 @@
         <div class="section-head">
           <h2 id="sc-heading">Scorecard</h2>
           <div class="segmented" role="group" aria-label="Choose innings">
-            <button type="button" id="sc-inn-1" class="seg-btn" data-sc-innings="1" aria-pressed="true">Bhopal Blazers</button>
-            <button type="button" id="sc-inn-2" class="seg-btn" data-sc-innings="2" aria-pressed="false">Jaipur Thunder</button>
+            <button type="button" id="sc-inn-1" class="seg-btn" data-sc-innings="1" aria-pressed="true">India</button>
+            <button type="button" id="sc-inn-2" class="seg-btn" data-sc-innings="2" aria-pressed="false">Australia</button>
           </div>
         </div>
 
@@ -396,8 +396,8 @@
             <span id="an-powerplay-chip" class="pp-chip tabular hidden">Powerplay 0/0</span>
           </div>
           <div class="segmented" role="group" aria-label="Choose innings for analysis">
-            <button type="button" id="an-inn-1" class="seg-btn" data-an-innings="1" aria-pressed="true">Bhopal Blazers</button>
-            <button type="button" id="an-inn-2" class="seg-btn" data-an-innings="2" aria-pressed="false">Jaipur Thunder</button>
+            <button type="button" id="an-inn-1" class="seg-btn" data-an-innings="1" aria-pressed="true">India</button>
+            <button type="button" id="an-inn-2" class="seg-btn" data-an-innings="2" aria-pressed="false">Australia</button>
           </div>
         </div>
 
@@ -680,7 +680,7 @@
 
   <footer class="site-footer">
     <p>
-      Built by Sajjan Pawar for India AI Open - Simulated feed, no real match data ·
+      Built by Sajjan Pawar for India AI Open - Simulated feed - no real match data ·
       <a href="https://github.com/pawarsajjan03/krikbuzz-live" target="_blank" rel="noopener noreferrer">GitHub</a>
     </p>
   </footer>

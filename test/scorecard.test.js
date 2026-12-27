@@ -9,18 +9,18 @@ import { computeScorecard } from '../src/services/scoreboard.js';
 describe('Scorecard pure maths', () => {
   it('handles wides, no-balls with runs, wickets, sixes, maiden overs, and rounding', () => {
     const balls = [
-      // Over 0 (Vikram Rathore): 6 legal dots = 1 maiden over!
-      { seq: 1, cycle: 1, innings: 1, over: 0, ball_in_over: 1, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 2, cycle: 1, innings: 1, over: 0, ball_in_over: 2, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 3, cycle: 1, innings: 1, over: 0, ball_in_over: 3, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 4, cycle: 1, innings: 1, over: 0, ball_in_over: 4, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 5, cycle: 1, innings: 1, over: 0, ball_in_over: 5, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 6, cycle: 1, innings: 1, over: 0, ball_in_over: 6, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: false },
-      // Over 1 (Kartik Dubey): wide (not ball faced), no-ball + 2, six, wicket (old row without dismissed_batsman)
-      { seq: 7, cycle: 1, innings: 1, over: 1, ball_in_over: 0, batsman: 'Rohan Kulkarni', bowler: 'Kartik Dubey', runs: 0, extras: 1, is_legal: false, is_wicket: false },
-      { seq: 8, cycle: 1, innings: 1, over: 1, ball_in_over: 0, batsman: 'Rohan Kulkarni', bowler: 'Kartik Dubey', runs: 2, extras: 1, is_legal: false, is_wicket: false },
-      { seq: 9, cycle: 1, innings: 1, over: 1, ball_in_over: 1, batsman: 'Rohan Kulkarni', bowler: 'Kartik Dubey', runs: 6, extras: 0, is_legal: true, is_wicket: false },
-      { seq: 10, cycle: 1, innings: 1, over: 1, ball_in_over: 2, batsman: 'Rohan Kulkarni', bowler: 'Kartik Dubey', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: null },
+      // Over 0 (Grant Holbrook): 6 legal dots = 1 maiden over!
+      { seq: 1, cycle: 1, innings: 1, over: 0, ball_in_over: 1, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 2, cycle: 1, innings: 1, over: 0, ball_in_over: 2, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 3, cycle: 1, innings: 1, over: 0, ball_in_over: 3, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 4, cycle: 1, innings: 1, over: 0, ball_in_over: 4, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 5, cycle: 1, innings: 1, over: 0, ball_in_over: 5, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 6, cycle: 1, innings: 1, over: 0, ball_in_over: 6, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: false },
+      // Over 1 (Nathaniel Caldwell): wide (not ball faced), no-ball + 2, six, wicket (old row without dismissed_batsman)
+      { seq: 7, cycle: 1, innings: 1, over: 1, ball_in_over: 0, batsman: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell', runs: 0, extras: 1, is_legal: false, is_wicket: false },
+      { seq: 8, cycle: 1, innings: 1, over: 1, ball_in_over: 0, batsman: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell', runs: 2, extras: 1, is_legal: false, is_wicket: false },
+      { seq: 9, cycle: 1, innings: 1, over: 1, ball_in_over: 1, batsman: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell', runs: 6, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 10, cycle: 1, innings: 1, over: 1, ball_in_over: 2, batsman: 'Nitin Bhosale', bowler: 'Nathaniel Caldwell', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: null },
     ];
 
     const sc = computeScorecard(balls, { matchId: 'demo', cycle: 1, innings: 1 });
@@ -36,9 +36,9 @@ describe('Scorecard pure maths', () => {
     assert.equal(sc.complete, false);
     assert.deepEqual(sc.extras, { wides: 1, noBalls: 1, total: 2 });
 
-    const aarav = sc.batting.find((b) => b.name === 'Aarav Deshmukh');
+    const aarav = sc.batting.find((b) => b.name === 'Amit Patwardhan');
     assert.deepEqual(aarav, {
-      name: 'Aarav Deshmukh',
+      name: 'Amit Patwardhan',
       runs: 0,
       balls: 6,
       fours: 0,
@@ -48,26 +48,26 @@ describe('Scorecard pure maths', () => {
       dismissal: 'not out',
     });
 
-    const rohan = sc.batting.find((b) => b.name === 'Rohan Kulkarni');
+    const rohan = sc.batting.find((b) => b.name === 'Nitin Bhosale');
     // Runs = 2 (off no-ball) + 6 = 8; legal balls faced = 2 (wide and no-ball not counted); SR = 400
     assert.deepEqual(rohan, {
-      name: 'Rohan Kulkarni',
+      name: 'Nitin Bhosale',
       runs: 8,
       balls: 2,
       fours: 0,
       sixes: 1,
       strikeRate: 400,
       out: true,
-      dismissal: 'b Kartik Dubey',
+      dismissal: 'b Nathaniel Caldwell',
     });
 
-    const vikram = sc.bowling.find((b) => b.name === 'Vikram Rathore');
+    const vikram = sc.bowling.find((b) => b.name === 'Grant Holbrook');
     assert.equal(vikram.overs, '1.0');
     assert.equal(vikram.maidens, 1);
     assert.equal(vikram.runs, 0);
     assert.equal(vikram.economy, 0);
 
-    const kartik = sc.bowling.find((b) => b.name === 'Kartik Dubey');
+    const kartik = sc.bowling.find((b) => b.name === 'Nathaniel Caldwell');
     assert.equal(kartik.overs, '0.2');
     assert.equal(kartik.runs, 10);
     assert.equal(kartik.wickets, 1);
@@ -76,22 +76,22 @@ describe('Scorecard pure maths', () => {
     assert.equal(kartik.economy, 30);
 
     assert.deepEqual(sc.fallOfWickets, [
-      { wicket: 1, runs: 10, over: '1.2', batsman: 'Rohan Kulkarni' },
+      { wicket: 1, runs: 10, over: '1.2', batsman: 'Nitin Bhosale' },
     ]);
   });
 
   it('uses explicit dismissal_text and keeps each batter once in fallOfWickets', () => {
     const balls = [
-      { seq: 1, cycle: 1, innings: 1, over: 0, ball_in_over: 1, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: 'Aarav Deshmukh', dismissal_text: 'c Arjun Malhotra b Vikram Rathore' },
+      { seq: 1, cycle: 1, innings: 1, over: 0, ball_in_over: 1, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: 'Amit Patwardhan', dismissal_text: 'c Callum Pritchard b Grant Holbrook' },
       // Defensive check: even if malformed duplicate row existed, FoW lists the batter once
-      { seq: 2, cycle: 1, innings: 1, over: 0, ball_in_over: 2, batsman: 'Aarav Deshmukh', bowler: 'Vikram Rathore', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: 'Aarav Deshmukh', dismissal_text: 'b Vikram Rathore' },
+      { seq: 2, cycle: 1, innings: 1, over: 0, ball_in_over: 2, batsman: 'Amit Patwardhan', bowler: 'Grant Holbrook', runs: 0, extras: 0, is_legal: true, is_wicket: true, dismissed_batsman: 'Amit Patwardhan', dismissal_text: 'b Grant Holbrook' },
     ];
     const sc = computeScorecard(balls, { matchId: 'demo', cycle: 1, innings: 1 });
     assert.equal(sc.fallOfWickets.length, 1);
-    assert.equal(sc.batting[0].dismissal, 'b Vikram Rathore');
+    assert.equal(sc.batting[0].dismissal, 'b Grant Holbrook');
     // Check explicit dismissal text formatting on clean single wicket
     const clean = computeScorecard([balls[0]], { matchId: 'demo', cycle: 1, innings: 1 });
-    assert.equal(clean.batting[0].dismissal, 'c Arjun Malhotra b Vikram Rathore');
+    assert.equal(clean.batting[0].dismissal, 'c Callum Pritchard b Grant Holbrook');
   });
 });
 
@@ -113,9 +113,9 @@ describe('GET /api/matches/:id/scorecard endpoint', () => {
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket, dismissed_batsman)
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Aarav Deshmukh', 'Vikram Rathore', 4, 0, true, false, NULL),
-         ($1, 2, 1, 1, 0, 2, 'Aarav Deshmukh', 'Vikram Rathore', 0, 0, true, true, 'Aarav Deshmukh'),
-         ($1, 3, 1, 1, 0, 3, 'Rohan Kulkarni', 'Vikram Rathore', 6, 0, true, false, NULL)`,
+         ($1, 1, 1, 1, 0, 1, 'Amit Patwardhan', 'Grant Holbrook', 4, 0, true, false, NULL),
+         ($1, 2, 1, 1, 0, 2, 'Amit Patwardhan', 'Grant Holbrook', 0, 0, true, true, 'Amit Patwardhan'),
+         ($1, 3, 1, 1, 0, 3, 'Nitin Bhosale', 'Grant Holbrook', 6, 0, true, false, NULL)`,
       [matchId]
     );
 
@@ -157,8 +157,8 @@ describe('GET /api/matches/:id/scorecard endpoint', () => {
     assert.equal(sc.currentOver.length, 3);
     assert.ok(Array.isArray(sc.yetToBat));
     assert.equal(sc.yetToBat.length, 9);
-    assert.ok(!sc.yetToBat.includes('Aarav Deshmukh'));
-    assert.ok(!sc.yetToBat.includes('Rohan Kulkarni'));
+    assert.ok(!sc.yetToBat.includes('Amit Patwardhan'));
+    assert.ok(!sc.yetToBat.includes('Nitin Bhosale'));
 
     const badInn = await fetch(`${baseUrl}/api/matches/${matchId}/scorecard?innings=3`);
     assert.equal(badInn.status, 400);

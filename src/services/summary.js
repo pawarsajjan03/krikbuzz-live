@@ -207,6 +207,25 @@ export function areHighlightsValid(highlights, facts) {
         return false;
       }
     }
+
+    const allowedPhrases = new Set([
+      'wankhede stadium',
+      'india vs',
+      'vs australia',
+    ]);
+    const pairRegex = /\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b/g;
+    let pairMatch;
+    while ((pairMatch = pairRegex.exec(text)) !== null) {
+      const full = `${pairMatch[1]} ${pairMatch[2]}`.toLowerCase();
+      if (allowedPhrases.has(full) || allowedPlayers.has(full)) continue;
+      if (
+        allowedPlayers.has(pairMatch[1].toLowerCase()) &&
+        allowedPlayers.has(pairMatch[2].toLowerCase())
+      ) {
+        continue;
+      }
+      return false;
+    }
   }
 
   return true;

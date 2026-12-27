@@ -1,62 +1,67 @@
 export const MATCH_CONFIG = {
   id: 'demo',
-  title: 'Bhopal Blazers vs Jaipur Thunder',
-  venue: 'Horizon Cricket Ground, Indore',
+  title: 'India vs Australia',
+  venue: 'Wankhede Stadium, Mumbai',
   format: 'T20',
-  toss: 'Bhopal Blazers won the toss and chose to bat',
+  toss: 'India won the toss and chose to bat',
   teamA: {
-    name: 'Bhopal Blazers',
-    shortName: 'BBL',
-    colors: { light: '#C2410C', dark: '#FB923C' },
+    name: 'India',
+    shortName: 'IND',
+    colors: { light: '#1D4ED8', dark: '#60A5FA' },
     players: [
-      'Aarav Deshmukh',
-      'Rohan Kulkarni',
-      'Kabir Nair',
-      'Devansh Joshi',
-      'Vihaan Sethi',
-      'Pranav Gokhale',
-      'Kunal Bhatia',
-      'Siddharth Pillai',
-      'Nikhil Chavan',
-      'Tanmay Ghosh',
-      'Ishaan Menon',
+      'Amit Patwardhan',
+      'Nitin Bhosale',
+      'Sandeep Kelkar',
+      'Vivek Bhandari',
+      'Prashant Nene',
+      'Gaurav Phadke',
+      'Anand Marathe',
+      'Kiran Moghe',
+      'Deepak Limaye',
+      'Manish Apte',
+      'Harshad Pendse',
     ],
     bowlers: [
-      'Ishaan Menon',
-      'Tanmay Ghosh',
-      'Nikhil Chavan',
-      'Siddharth Pillai',
-      'Kunal Bhatia',
-      'Pranav Gokhale',
+      'Harshad Pendse',
+      'Manish Apte',
+      'Deepak Limaye',
+      'Kiran Moghe',
+      'Anand Marathe',
+      'Gaurav Phadke',
     ],
   },
   teamB: {
-    name: 'Jaipur Thunder',
-    shortName: 'JTH',
-    colors: { light: '#3730A3', dark: '#818CF8' },
+    name: 'Australia',
+    shortName: 'AUS',
+    colors: { light: '#9A6700', dark: '#EAB308' },
     players: [
-      'Arjun Malhotra',
-      'Dhruv Bansal',
-      'Sameer Saxena',
-      'Yashwant Hegde',
-      'Raghav Subramanian',
-      'Anirudh Tiwari',
-      'Harsh Kale',
-      'Chirag Mehta',
-      'Saurabh Pandey',
-      'Kartik Dubey',
-      'Vikram Rathore',
+      'Callum Pritchard',
+      'Liam Whittaker',
+      'Owen Gallagher',
+      'Lachlan Mercer',
+      'Toby Callahan',
+      'Dylan Hargreaves',
+      'Connor Bellamy',
+      'Blake Townsend',
+      'Joel Aldridge',
+      'Nathaniel Caldwell',
+      'Grant Holbrook',
     ],
     bowlers: [
-      'Vikram Rathore',
-      'Kartik Dubey',
-      'Saurabh Pandey',
-      'Chirag Mehta',
-      'Harsh Kale',
-      'Anirudh Tiwari',
+      'Grant Holbrook',
+      'Nathaniel Caldwell',
+      'Joel Aldridge',
+      'Blake Townsend',
+      'Connor Bellamy',
+      'Dylan Hargreaves',
     ],
   },
 };
+
+export const CONFIGURED_TEAMS = [
+  MATCH_CONFIG.teamA.name,
+  MATCH_CONFIG.teamB.name,
+];
 
 export const ALL_PLAYER_NAMES = [
   ...MATCH_CONFIG.teamA.players,
@@ -69,6 +74,11 @@ export const ALL_PLAYER_TOKENS = [
     ALL_PLAYER_NAMES.flatMap((full) => [full, ...full.split(/\s+/)])
   ),
 ];
+
+export const TEAM_COLORS = {
+  teamA: MATCH_CONFIG.teamA.colors,
+  teamB: MATCH_CONFIG.teamB.colors,
+};
 
 /**
  * Return the batting/bowling teams and rosters for a given innings (1 or 2).
@@ -84,8 +94,3 @@ export function getInningsTeams(innings = 1) {
     fielders: bowling.players,
   };
 }
-
-export const TEAM_COLORS = {
-  teamA: MATCH_CONFIG.teamA.colors,
-  teamB: MATCH_CONFIG.teamB.colors,
-};

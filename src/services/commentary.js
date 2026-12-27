@@ -215,6 +215,27 @@ export function isCommentaryValid(text, ball, score) {
     }
   }
 
+  // Reject any unexpected two-word capitalized proper name not in this ball or config venues
+  const allowedPhrases = new Set([
+    'wankhede stadium',
+    'india vs',
+    'vs australia',
+  ]);
+  const pairRegex = /\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b/g;
+  let pairMatch;
+  while ((pairMatch = pairRegex.exec(trimmed)) !== null) {
+    const full = `${pairMatch[1]} ${pairMatch[2]}`.toLowerCase();
+    if (allowedPhrases.has(full)) continue;
+    if (allowedPlayers.has(full)) continue;
+    if (
+      allowedPlayers.has(pairMatch[1].toLowerCase()) &&
+      allowedPlayers.has(pairMatch[2].toLowerCase())
+    ) {
+      continue;
+    }
+    return false;
+  }
+
   return true;
 }
 

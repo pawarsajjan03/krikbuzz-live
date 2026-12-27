@@ -178,7 +178,7 @@ describe('Predictions and leaderboard API', () => {
          match_id, seq, cycle, innings, over, ball_in_over,
          batsman, bowler, runs, extras, is_legal, is_wicket
        )
-       VALUES ($1, 1, 1, 1, 0, 1, 'Rohan Kulkarni', 'Vikram Rathore', 4, 0, true, false)`,
+       VALUES ($1, 1, 1, 1, 0, 1, 'Nitin Bhosale', 'Grant Holbrook', 4, 0, true, false)`,
       [testMatchId]
     );
 
@@ -207,12 +207,12 @@ describe('Predictions and leaderboard API', () => {
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
        VALUES
-         ($1, 2, 1, 1, 0, 1, 'Rohan Kulkarni', 'Vikram Rathore', 0, 1, false, false),
-         ($1, 3, 1, 1, 0, 2, 'Rohan Kulkarni', 'Vikram Rathore', 1, 0, true, false),
-         ($1, 4, 1, 1, 0, 3, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, false),
-         ($1, 5, 1, 1, 0, 4, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, false),
-         ($1, 6, 1, 1, 0, 5, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, false),
-         ($1, 7, 1, 1, 0, 6, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, false)`,
+         ($1, 2, 1, 1, 0, 1, 'Nitin Bhosale', 'Grant Holbrook', 0, 1, false, false),
+         ($1, 3, 1, 1, 0, 2, 'Nitin Bhosale', 'Grant Holbrook', 1, 0, true, false),
+         ($1, 4, 1, 1, 0, 3, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, false),
+         ($1, 5, 1, 1, 0, 4, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, false),
+         ($1, 6, 1, 1, 0, 5, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, false),
+         ($1, 7, 1, 1, 0, 6, 'Sandeep Kelkar', 'Grant Holbrook', 0, 0, true, false)`,
       [testMatchId]
     );
 
@@ -290,7 +290,7 @@ describe('Predictions and leaderboard API', () => {
     // Move match into the last over (over index 19, ball 19.1)
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
-       VALUES ($1, 100, 1, 1, 19, 1, 'Kabir Nair', 'Vikram Rathore', 1, 0, true, false)`,
+       VALUES ($1, 100, 1, 1, 19, 1, 'Sandeep Kelkar', 'Grant Holbrook', 1, 0, true, false)`,
       [testMatchId]
     );
 

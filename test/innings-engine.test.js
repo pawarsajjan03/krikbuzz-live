@@ -118,8 +118,8 @@ describe('Match config and innings engine (MUST rules)', () => {
     const { teams, balls } = simulateFullInnings({ innings: 1, outcomes });
 
     // 10-wicket limit stops innings at exactly 10 wickets.
-    // On ball 6 (end of over 0), strike rotates so opener #2 (Rohan Kulkarni) faces ball 7
-    // and gets out on 1.1, leaving Siddharth Pillai as the last batter not out.
+    // On ball 6 (end of over 0), strike rotates so opener #2 (Nitin Bhosale) faces ball 7
+    // and gets out on 1.1, leaving Kiran Moghe as the last batter not out.
     assert.equal(balls.length, 10);
     const dismissed = balls.map((b) => b.dismissed_batsman);
     assert.equal(new Set(dismissed).size, 10);
@@ -245,7 +245,7 @@ describe('Match config and innings engine (MUST rules)', () => {
     assert.equal(chaseMid.ballsRemaining, 18);
     assert.equal(chaseMid.runsNeeded, 31);
     assert.equal(chaseMid.requiredRunRate, 10.33);
-    assert.equal(chaseMid.status, 'Jaipur Thunder need 31 from 18');
+    assert.equal(chaseMid.status, 'Australia need 31 from 18');
 
     // Innings 2 ends immediately when target is reached
     const balls = [
@@ -254,7 +254,7 @@ describe('Match config and innings engine (MUST rules)', () => {
     ];
     const doneState = deriveInningsState(balls, teams, { target: 11 });
     assert.equal(doneState.complete, true);
-    assert.equal(doneState.chaseStatus, 'Jaipur Thunder won by 10 wickets');
+    assert.equal(doneState.chaseStatus, 'Australia won by 10 wickets');
 
     // Tie and batting-first win statuses
     const tied = computeChaseInfo({
@@ -267,7 +267,7 @@ describe('Match config and innings engine (MUST rules)', () => {
       innings: 2, runs: 138, wickets: 10, legalBalls: 110, target: 151,
       battingTeam: teams.battingTeam, bowlingTeam: teams.bowlingTeam,
     });
-    assert.equal(short.status, 'Bhopal Blazers won by 12 runs');
+    assert.equal(short.status, 'India won by 12 runs');
 
     // Innings 1 has no chase info
     assert.equal(computeChaseInfo({ innings: 1, runs: 50, target: 100 }), null);
@@ -314,17 +314,17 @@ describe('Match config and innings engine (MUST rules)', () => {
 
   it('computes lastResult from a finished previous cycle', () => {
     const prevCycle = [
-      { innings: 1, batting_team: 'Bhopal Blazers', runs: 12, extras: 0, is_legal: true, is_wicket: false },
+      { innings: 1, batting_team: 'India', runs: 12, extras: 0, is_legal: true, is_wicket: false },
       ...Array.from({ length: 10 }, () => ({
-        innings: 1, batting_team: 'Bhopal Blazers', runs: 0, extras: 0, is_legal: true, is_wicket: true,
+        innings: 1, batting_team: 'India', runs: 0, extras: 0, is_legal: true, is_wicket: true,
       })),
-      { innings: 2, batting_team: 'Jaipur Thunder', runs: 13, extras: 0, is_legal: true, is_wicket: false },
+      { innings: 2, batting_team: 'Australia', runs: 13, extras: 0, is_legal: true, is_wicket: false },
     ];
-    assert.equal(computeLastMatchResult(prevCycle), 'Jaipur Thunder won by 10 wickets');
+    assert.equal(computeLastMatchResult(prevCycle), 'Australia won by 10 wickets');
 
     // Incomplete second innings returns null
     const incomplete = prevCycle.slice(0, -1).concat([
-      { innings: 2, batting_team: 'Jaipur Thunder', runs: 4, extras: 0, is_legal: true, is_wicket: false },
+      { innings: 2, batting_team: 'Australia', runs: 4, extras: 0, is_legal: true, is_wicket: false },
     ]);
     assert.equal(computeLastMatchResult(incomplete), null);
   });
