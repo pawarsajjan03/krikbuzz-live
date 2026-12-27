@@ -21,6 +21,10 @@ function nextAvailableBatter(batters, startIdx, excluded) {
   return { name: null, nextIdx: batters.length };
 }
 
+export function isLegacyBall(ball) {
+  return (ball?.batting_team ?? ball?.battingTeam ?? null) === null;
+}
+
 export function isRunOutBall(ball) {
   const text = ball?.dismissal_text ?? ball?.dismissalText ?? '';
   return /^run\s+out\b/i.test(String(text).trim());
@@ -76,6 +80,7 @@ export function computeChaseInfo({
  * ordered balls array of a single (cycle, innings).
  */
 export function deriveInningsState(balls = [], inningsOrConfig = 1, { target = null } = {}) {
+  const safeBalls = Array.isArray(balls) ? balls : [];
   const config =
     typeof inningsOrConfig === 'object' && inningsOrConfig !== null
       ? inningsOrConfig
@@ -122,8 +127,11 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1, { target = n
   let lastCompletedOverBowler = null;
   let lastOver = 0;
   let usedConfigRoster = true;
+  let hasLegacy = false;
 
-  for (const b of balls) {
+  for (const b of safeBalls) {
+    if (!b) continue;
+    if (isLegacyBall(b)) hasLegacy = true;
     const isLegal = Boolean(b.is_legal ?? b.isLegal);
     const isWicket = Boolean(b.is_wicket ?? b.isWicket);
     const batRuns = Number(b.runs || 0);
@@ -216,8 +224,8 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1, { target = n
 
   const overInProgress = legalBalls % 6 !== 0;
   const inningsNumber =
-    balls.length > 0
-      ? (balls[0].innings ?? 1)
+    safeBalls.length > 0
+      ? (safeBalls[0]?.innings ?? 1)
       : target !== null
         ? 2
         : typeof inningsOrConfig === 'number'
@@ -269,6 +277,7 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1, { target = n
     lastCompletedOverBowler,
     bowlerStats,
     usedConfigRoster,
+    hasLegacy,
     lastOver,
     batters,
     bowlers,

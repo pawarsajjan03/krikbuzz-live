@@ -2,7 +2,7 @@ import { getInningsTeams, MATCH_CONFIG } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
-import { deriveInningsState, selectNextBowler } from './inningsEngine.js';
+import { deriveInningsState, isLegacyBall, selectNextBowler } from './inningsEngine.js';
 import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 import { generateAndSaveInningsSummary } from './summary.js';
@@ -183,6 +183,11 @@ export async function generateNextBall(matchId) {
 
     const existingBalls = ballsRes.rows;
     const currentScore = computeScoreboard(existingBalls);
+    const currentInningsBalls = existingBalls.filter(
+      (b) => b.innings === currentScore.innings
+    );
+    const currentInningsHasLegacy = currentInningsBalls.some(isLegacyBall);
+
     const inn1BallsBefore = existingBalls.filter((b) => b.innings === 1);
     const prevTarget =
       currentScore.innings === 2 && inn1BallsBefore.length > 0
@@ -194,9 +199,14 @@ export async function generateNextBall(matchId) {
       (currentScore.innings === 2 && prevTarget !== null && currentScore.runs >= prevTarget);
 
     let innings = currentScore.innings;
-    let inningsBalls = existingBalls.filter((b) => b.innings === innings);
+    let inningsBalls = currentInningsBalls;
 
-    if (inningsEnded) {
+    if (currentInningsHasLegacy) {
+      // Close legacy innings (batting_team NULL) and start a fresh cycle with the new engine
+      cycle = Math.max(cycle, match.current_cycle ?? 1) + 1;
+      innings = 1;
+      inningsBalls = [];
+    } else if (inningsEnded) {
       if (innings === 1) {
         innings = 2;
       } else {
@@ -208,11 +218,9 @@ export async function generateNextBall(matchId) {
 
     const teams = getInningsTeams(innings);
     const activeInn1Balls =
-      innings === 2 && !inningsEnded
+      !currentInningsHasLegacy && innings === 2
         ? inn1BallsBefore
-        : innings === 2
-          ? existingBalls.filter((b) => b.innings === 1)
-          : [];
+        : [];
     const target =
       innings === 2 && activeInn1Balls.length > 0
         ? computeScoreboard(activeInn1Balls).runs + 1
