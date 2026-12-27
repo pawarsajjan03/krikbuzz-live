@@ -59,6 +59,10 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
           "nonStriker": { "name": "Rohan Kulkarni", "runs": 5, "balls": 6 },
           "bowler": { "name": "Vikram Rathore", "overs": "1.2", "runs": 10, "wickets": 0 },
           "partnership": { "runs": 17, "balls": 14 },
+          "target": null,
+          "requiredRunRate": null,
+          "ballsRemaining": null,
+          "chaseStatus": null,
           "score": {...}
         }
       ]
@@ -121,7 +125,11 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "striker": { "name": "Aarav Deshmukh", "runs": 12, "balls": 7 },
       "nonStriker": { "name": "Kabir Nair", "runs": 6, "balls": 4 },
       "bowler": { "name": "Kartik Dubey", "overs": "0.1", "runs": 4, "wickets": 0 },
-      "partnership": { "runs": 10, "balls": 5 }
+      "partnership": { "runs": 10, "balls": 5 },
+      "target": null,
+      "requiredRunRate": null,
+      "ballsRemaining": null,
+      "chaseStatus": null
     }
     ```
   - When an innings ends, an AI innings summary with 3 grounded highlights is broadcast as:

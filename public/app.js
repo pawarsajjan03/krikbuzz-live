@@ -225,6 +225,19 @@
     $('score-overs').textContent = s.overs;
     $('score-rr').textContent = Number(s.runRate || 0).toFixed(2);
 
+    const chaseEl = $('chase-status');
+    if (s.innings === 2 && s.chaseStatus) {
+      const parts = [s.chaseStatus];
+      if (s.target !== null && s.target !== undefined) parts.push(`Target ${s.target}`);
+      if (s.requiredRunRate !== null && s.requiredRunRate !== undefined) {
+        parts.push(`RRR ${Number(s.requiredRunRate).toFixed(2)}`);
+      }
+      chaseEl.textContent = parts.join(' · ');
+      chaseEl.classList.remove('hidden');
+    } else {
+      chaseEl.classList.add('hidden');
+    }
+
     const hasCrease = Boolean(s.striker || s.nonStriker || s.bowler);
     $('crease-bar').classList.toggle('hidden', !hasCrease);
     if (hasCrease) {
@@ -296,6 +309,30 @@
       nonStriker: nextScore.nonStriker !== undefined ? nextScore.nonStriker : (prev?.nonStriker ?? null),
       bowler: nextScore.bowler !== undefined ? nextScore.bowler : (prev?.bowler ?? null),
       partnership: nextScore.partnership !== undefined ? nextScore.partnership : (prev?.partnership ?? null),
+      target:
+        nextScore.innings === 1
+          ? null
+          : nextScore.target !== undefined
+            ? nextScore.target
+            : (prev?.target ?? null),
+      requiredRunRate:
+        nextScore.innings === 1
+          ? null
+          : nextScore.requiredRunRate !== undefined
+            ? nextScore.requiredRunRate
+            : (prev?.requiredRunRate ?? null),
+      ballsRemaining:
+        nextScore.innings === 1
+          ? null
+          : nextScore.ballsRemaining !== undefined
+            ? nextScore.ballsRemaining
+            : (prev?.ballsRemaining ?? null),
+      chaseStatus:
+        nextScore.innings === 1
+          ? null
+          : nextScore.chaseStatus !== undefined
+            ? nextScore.chaseStatus
+            : (prev?.chaseStatus ?? null),
     };
 
     renderScoreboard(true);
@@ -422,6 +459,10 @@
           nonStriker: match.nonStriker,
           bowler: match.bowler,
           partnership: match.partnership,
+          target: match.target,
+          requiredRunRate: match.requiredRunRate,
+          ballsRemaining: match.ballsRemaining,
+          chaseStatus: match.chaseStatus,
         });
       }
     } catch {
@@ -822,6 +863,10 @@
           nonStriker: match.nonStriker,
           bowler: match.bowler,
           partnership: match.partnership,
+          target: match.target,
+          requiredRunRate: match.requiredRunRate,
+          ballsRemaining: match.ballsRemaining,
+          chaseStatus: match.chaseStatus,
         });
       }
 

@@ -2,11 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getInningsTeams, MATCH_CONFIG } from '../src/config/matchConfig.js';
 import {
+  computeChaseInfo,
   deriveInningsState,
   MAX_OVERS_PER_BOWLER,
   selectNextBowler,
 } from '../src/services/inningsEngine.js';
 import { computeScoreboard, computeScorecard, MAX_LEGAL_BALLS } from '../src/services/scoreboard.js';
+import { pickDismissal } from '../src/services/simulator.js';
 
 function simulateFullInnings({ innings = 1, outcomes = [] } = {}) {
   const teams = getInningsTeams(innings);
@@ -225,5 +227,87 @@ describe('Match config and innings engine (MUST rules)', () => {
     assert.equal(card.total.overs, board.overs);
     assert.equal(card.total.runRate, board.runRate);
     assert.equal(card.fallOfWickets.length, new Set(card.fallOfWickets.map((f) => f.batsman)).size);
+  });
+
+  it('tracks innings 2 chase target, RRR, status line, and stops when target is reached', () => {
+    const teams = getInningsTeams(2);
+    const chaseMid = computeChaseInfo({
+      innings: 2,
+      runs: 120,
+      wickets: 3,
+      legalBalls: 102,
+      target: 151,
+      battingTeam: teams.battingTeam,
+      bowlingTeam: teams.bowlingTeam,
+    });
+    assert.equal(chaseMid.target, 151);
+    assert.equal(chaseMid.ballsRemaining, 18);
+    assert.equal(chaseMid.runsNeeded, 31);
+    assert.equal(chaseMid.requiredRunRate, 10.33);
+    assert.equal(chaseMid.status, 'Jaipur Thunder need 31 from 18');
+
+    // Innings 2 ends immediately when target is reached
+    const balls = [
+      { seq: 1, cycle: 1, innings: 2, over: 0, ball_in_over: 1, batsman: teams.batters[0], non_striker: teams.batters[1], bowler: teams.bowlers[0], runs: 6, extras: 0, is_legal: true, is_wicket: false },
+      { seq: 2, cycle: 1, innings: 2, over: 0, ball_in_over: 2, batsman: teams.batters[0], non_striker: teams.batters[1], bowler: teams.bowlers[0], runs: 6, extras: 0, is_legal: true, is_wicket: false },
+    ];
+    const doneState = deriveInningsState(balls, teams, { target: 11 });
+    assert.equal(doneState.complete, true);
+    assert.equal(doneState.chaseStatus, 'Jaipur Thunder won by 10 wickets');
+
+    // Tie and batting-first win statuses
+    const tied = computeChaseInfo({
+      innings: 2, runs: 150, wickets: 10, legalBalls: 100, target: 151,
+      battingTeam: teams.battingTeam, bowlingTeam: teams.bowlingTeam,
+    });
+    assert.equal(tied.status, 'Match tied');
+
+    const short = computeChaseInfo({
+      innings: 2, runs: 138, wickets: 10, legalBalls: 110, target: 151,
+      battingTeam: teams.battingTeam, bowlingTeam: teams.bowlingTeam,
+    });
+    assert.equal(short.status, 'Bhopal Blazers won by 12 runs');
+
+    // Innings 1 has no chase info
+    assert.equal(computeChaseInfo({ innings: 1, runs: 50, target: 100 }), null);
+  });
+
+  it('supports bowled, caught, lbw, and run out dismissals without crediting run out to bowler', () => {
+    const teams = getInningsTeams(1);
+    const bowler = teams.bowlers[0];
+    const striker = teams.batters[0];
+    const fielders = teams.fielders;
+
+    const bowled = pickDismissal({ bowler, striker, fielders, roll: 0.1 });
+    assert.equal(bowled.dismissalText, `b ${bowler}`);
+
+    const caught = pickDismissal({ bowler, striker, fielders, roll: 0.5, fielderIdx: 0 });
+    assert.equal(caught.dismissalText, `c ${fielders[0]} b ${bowler}`);
+
+    const caughtAndBowled = pickDismissal({ bowler, striker, fielders: [bowler], roll: 0.5, fielderIdx: 0 });
+    assert.equal(caughtAndBowled.dismissalText, `c & b ${bowler}`);
+
+    const lbw = pickDismissal({ bowler, striker, fielders, roll: 0.8 });
+    assert.equal(lbw.dismissalText, `lbw b ${bowler}`);
+
+    const runOut = pickDismissal({ bowler, striker, fielders, roll: 0.95, fielderIdx: 1 });
+    assert.equal(runOut.dismissalText, `run out (${fielders[1]})`);
+
+    const balls = [
+      {
+        seq: 1, cycle: 1, innings: 1, over: 0, ball_in_over: 1,
+        batsman: striker, non_striker: teams.batters[1], bowler,
+        runs: 0, extras: 0, is_legal: true, is_wicket: true,
+        dismissed_batsman: striker, dismissal_text: runOut.dismissalText,
+      },
+    ];
+    const engine = deriveInningsState(balls, teams);
+    assert.equal(engine.wickets, 1);
+    assert.equal(engine.bowler.wickets, 0);
+
+    const card = computeScorecard(balls, { matchId: 'demo', cycle: 1, innings: 1 });
+    assert.equal(card.total.wickets, 1);
+    assert.equal(card.bowling[0].wickets, 0);
+    assert.equal(card.batting[0].dismissal, runOut.dismissalText);
   });
 });

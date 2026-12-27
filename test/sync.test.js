@@ -67,10 +67,13 @@ describe('Live scoreboard, predictions, and ask sync', () => {
   it('keeps WS score, GET /api/matches, and /ask facts in sync across innings change', async () => {
     const pool = getPool();
 
-    // Seed 10 wickets in cycle 1, innings 1 so the next simulated ball starts innings 2
+    // Seed innings 1 with 20 runs and 10 wickets (target = 21) so the 3 simulated innings 2 balls stay in the chase
     const values = [];
     const params = [matchId];
-    for (let i = 1; i <= 10; i += 1) {
+    for (let i = 1; i <= 5; i += 1) {
+      values.push(`($1, ${i}, 1, 1, 0, ${i}, 'Kabir Nair', 'Vikram Rathore', 4, 0, true, false)`);
+    }
+    for (let i = 6; i <= 15; i += 1) {
       values.push(`($1, ${i}, 1, 1, ${Math.floor((i - 1) / 6)}, ${((i - 1) % 6) + 1}, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, true)`);
     }
     await pool.query(
@@ -78,9 +81,9 @@ describe('Live scoreboard, predictions, and ask sync', () => {
        VALUES ${values.join(', ')}`,
       params
     );
-    await pool.query('UPDATE matches SET last_seq = 10 WHERE id = $1', [matchId]);
+    await pool.query('UPDATE matches SET last_seq = 15 WHERE id = $1', [matchId]);
 
-    const ws = new WebSocket(`${wsBaseUrl}/ws?matchId=${matchId}&since=10`);
+    const ws = new WebSocket(`${wsBaseUrl}/ws?matchId=${matchId}&since=15`);
     const wsMessages = [];
     await new Promise((resolve) => {
       ws.on('message', (raw) => wsMessages.push(JSON.parse(raw.toString())));

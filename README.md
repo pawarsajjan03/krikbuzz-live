@@ -17,7 +17,7 @@ Krikbuzz Live is a mobile-first, real-time cricket match centre. An always-live 
 - **Auth:** `jsonwebtoken` (Bearer JWT) and `bcryptjs`
 - **AI Provider:** Google AI Studio / Gemini REST API (`generateContent`, JSON output) via native `fetch`
 - **Frontend:** Plain HTML, CSS, and vanilla JavaScript in `public/` (no build step, no external CDN, inline SVG icons)
-- **Tests:** Node built-in `node:test` + `node:assert` (`48` tests across `14` suites)
+- **Tests:** Node built-in `node:test` + `node:assert` (`73` tests across `20` suites)
 
 ---
 
@@ -112,7 +112,7 @@ All authenticated routes expect `Authorization: Bearer <token>`.
 | `GET /api/health` | Public | — | `200 { "status": "ok" }` |
 | `POST /api/auth/signup` | Public | `{ email, password, name }` | `201 { token, user }` (`400` invalid, `409` duplicate) |
 | `POST /api/auth/login` | Public | `{ email, password }` | `200 { token, user }` (`400` invalid, `401` wrong login) |
-| `GET /api/matches` | Public | — | `200 { matches: [{ id, title, venue, format, toss, status, currentCycle, currentInnings, currentOver, battingTeam, bowlingTeam, striker, nonStriker, bowler, partnership, score }] }` |
+| `GET /api/matches` | Public | — | `200 { matches: [{ id, title, venue, format, toss, status, currentCycle, currentInnings, currentOver, battingTeam, bowlingTeam, striker, nonStriker, bowler, partnership, target, requiredRunRate, ballsRemaining, chaseStatus, score }] }` |
 | `GET /api/matches/:id/balls` | Public | `?since=<seq>` (default `0`), optional `&last=<N>` (max `200`) | `200 { balls: [...] }` in ascending `seq` order (`404` unknown match) |
 | `GET /api/matches/:id/scorecard` | Public | optional `?innings=<1\|2>&cycle=<N>` | `200 { matchId, cycle, innings, complete, total, batting, bowling, extras, fallOfWickets, currentOver }` (1s cache) |
 | `GET /api/matches/:id/summaries` | Public | `?limit=3` (max `20`) | `200 { summaries: [{ cycle, innings, highlights, createdAt }] }` (`404` unknown match) |
@@ -134,7 +134,7 @@ Unknown `matchId` closes with code `4004`. Invalid or missing `since` defaults t
 |---|---|---|
 | `hello` | `type, matchId` | Sent immediately after connection is validated. |
 | `ball` | `type, seq, matchId, cycle, innings, over, ball, batsman, nonStriker, bowler, battingTeam, runs, extras, isLegal, isWicket, dismissedBatsman, dismissalText, commentary, createdAt` | Replayed missed balls (`seq > since`) and live deliveries. |
-| `score` | `type, matchId, cycle, innings, over, runs, wickets, overs, runRate, legalBalls, title, venue, format, battingTeam, bowlingTeam, striker, nonStriker, bowler, partnership` | Server-authoritative scoreboard and crease update broadcast right after each `ball`. |
+| `score` | `type, matchId, cycle, innings, over, runs, wickets, overs, runRate, legalBalls, title, venue, format, battingTeam, bowlingTeam, striker, nonStriker, bowler, partnership, target, requiredRunRate, ballsRemaining, chaseStatus` | Server-authoritative scoreboard, crease, and innings-2 chase update broadcast right after each `ball`. |
 | `commentary` | `type, seq, text` | Background AI or template commentary line attached to a ball by `seq`. |
 | `leaderboard` | `type, matchId, leaderboard` | Updated standings broadcast after an over finishes and is scored. |
 | `chat` | `type, id, name, text, createdAt` | Approved fan chat message broadcast (never includes email). |

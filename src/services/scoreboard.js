@@ -84,7 +84,14 @@ function formatOverString(legalBalls) {
  */
 export function computeScorecard(
   balls,
-  { matchId = 'demo', cycle = 1, innings = 1, battingTeam = null, bowlingTeam = null } = {}
+  {
+    matchId = 'demo',
+    cycle = 1,
+    innings = 1,
+    battingTeam = null,
+    bowlingTeam = null,
+    target = null,
+  } = {}
 ) {
   const list = balls || [];
   const totalSummary = computeScoreboard(list);
@@ -96,7 +103,10 @@ export function computeScorecard(
     legalBalls: totalSummary.legalBalls,
   };
 
-  const complete = total.wickets >= 10 || total.legalBalls >= MAX_LEGAL_BALLS;
+  const targetReached =
+    innings === 2 && Number.isInteger(target) && target > 0 && total.runs >= target;
+  const complete =
+    total.wickets >= 10 || total.legalBalls >= MAX_LEGAL_BALLS || targetReached;
 
   const battingMap = new Map();
   const bowlingMap = new Map();
@@ -188,11 +198,14 @@ export function computeScorecard(
     ov.runs += ballTotal;
 
     if (isWicket) {
-      bowler.wickets += 1;
-      const dismissedName =
-        b.dismissed_batsman ?? b.dismissedBatsman ?? b.batsman;
       const dismissalText =
         b.dismissal_text ?? b.dismissalText ?? `b ${b.bowler}`;
+      const isRunOut = /^run\s+out\b/i.test(String(dismissalText).trim());
+      if (!isRunOut) {
+        bowler.wickets += 1;
+      }
+      const dismissedName =
+        b.dismissed_batsman ?? b.dismissedBatsman ?? b.batsman;
       const dismissed = ensureBatter(dismissedName);
       dismissed.out = true;
       dismissed.dismissal = dismissalText;
@@ -261,6 +274,7 @@ export function computeScorecard(
     innings,
     ...(battingTeam ? { battingTeam } : {}),
     ...(bowlingTeam ? { bowlingTeam } : {}),
+    ...(target !== null ? { target } : {}),
     complete,
     total,
     batting,

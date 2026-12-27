@@ -88,7 +88,21 @@ export async function getCurrentState(matchId, client = getPool()) {
   const balls = ballsRes.rows;
   const score = computeScoreboard(balls);
   const teams = getInningsTeams(innings);
-  const engine = deriveInningsState(balls, teams);
+
+  let target = null;
+  if (innings === 2) {
+    const inn1Res = await client.query(
+      `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(runs + extras), 0)::int AS total_runs
+       FROM balls
+       WHERE match_id = $1 AND cycle = $2 AND innings = 1`,
+      [matchId, cycle]
+    );
+    if (inn1Res.rows[0].cnt > 0) {
+      target = inn1Res.rows[0].total_runs + 1;
+    }
+  }
+
+  const engine = deriveInningsState(balls, teams, { target });
 
   return {
     match,
@@ -106,6 +120,10 @@ export async function getCurrentState(matchId, client = getPool()) {
     nonStriker: engine.nonStriker,
     bowler: engine.bowler,
     partnership: engine.partnership,
+    target: engine.target,
+    requiredRunRate: engine.requiredRunRate,
+    ballsRemaining: engine.ballsRemaining,
+    chaseStatus: engine.chaseStatus,
     score: {
       ...score,
       cycle,

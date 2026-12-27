@@ -24,6 +24,41 @@ function pickRealisticOutcome() {
   return { runs: 0, extras: 0, isLegal: true, isWicket: true }; // wicket
 }
 
+/**
+ * Pick a realistic cricket dismissal type: bowled, caught, lbw, or run out.
+ */
+export function pickDismissal({
+  bowler,
+  striker,
+  fielders = [],
+  roll = Math.random(),
+  fielderIdx = null,
+}) {
+  const pickFielder = () => {
+    if (!fielders.length) return bowler;
+    const idx =
+      fielderIdx !== null
+        ? Math.abs(fielderIdx) % fielders.length
+        : Math.floor(Math.random() * fielders.length);
+    return fielders[idx];
+  };
+
+  if (roll < 0.25) {
+    return { dismissedBatsman: striker, dismissalText: `b ${bowler}` };
+  }
+  if (roll < 0.72) {
+    const fielder = pickFielder();
+    const dismissalText =
+      fielder === bowler ? `c & b ${bowler}` : `c ${fielder} b ${bowler}`;
+    return { dismissedBatsman: striker, dismissalText };
+  }
+  if (roll < 0.90) {
+    return { dismissedBatsman: striker, dismissalText: `lbw b ${bowler}` };
+  }
+  const fielder = pickFielder();
+  return { dismissedBatsman: striker, dismissalText: `run out (${fielder})` };
+}
+
 let simulatorTimer = null;
 let isTickRunning = false;
 
@@ -148,8 +183,15 @@ export async function generateNextBall(matchId) {
 
     const existingBalls = ballsRes.rows;
     const currentScore = computeScoreboard(existingBalls);
+    const inn1BallsBefore = existingBalls.filter((b) => b.innings === 1);
+    const prevTarget =
+      currentScore.innings === 2 && inn1BallsBefore.length > 0
+        ? computeScoreboard(inn1BallsBefore).runs + 1
+        : null;
     const inningsEnded =
-      currentScore.wickets >= 10 || currentScore.legalBalls >= MAX_LEGAL_BALLS;
+      currentScore.wickets >= 10 ||
+      currentScore.legalBalls >= MAX_LEGAL_BALLS ||
+      (currentScore.innings === 2 && prevTarget !== null && currentScore.runs >= prevTarget);
 
     let innings = currentScore.innings;
     let inningsBalls = existingBalls.filter((b) => b.innings === innings);
@@ -165,7 +207,17 @@ export async function generateNextBall(matchId) {
     }
 
     const teams = getInningsTeams(innings);
-    const engineState = deriveInningsState(inningsBalls, teams);
+    const activeInn1Balls =
+      innings === 2 && !inningsEnded
+        ? inn1BallsBefore
+        : innings === 2
+          ? existingBalls.filter((b) => b.innings === 1)
+          : [];
+    const target =
+      innings === 2 && activeInn1Balls.length > 0
+        ? computeScoreboard(activeInn1Balls).runs + 1
+        : null;
+    const engineState = deriveInningsState(inningsBalls, teams, { target });
     const legalBallsInInnings = engineState.legalBalls;
 
     const outcome = pickRealisticOutcome();
@@ -192,8 +244,11 @@ export async function generateNextBall(matchId) {
     }
 
     const bowler = selectNextBowler(engineState, over);
-    const dismissedBatsman = outcome.isWicket ? striker : null;
-    const dismissalText = outcome.isWicket ? `b ${bowler}` : null;
+    const dismissal = outcome.isWicket
+      ? pickDismissal({ bowler, striker, fielders: teams.fielders })
+      : null;
+    const dismissedBatsman = dismissal ? dismissal.dismissedBatsman : null;
+    const dismissalText = dismissal ? dismissal.dismissalText : null;
 
     const insertRes = await client.query(
       `INSERT INTO balls (
@@ -226,7 +281,7 @@ export async function generateNextBall(matchId) {
     savedRow = insertRes.rows[0];
     const updatedInningsBalls = [...inningsBalls, savedRow];
     scoreAfter = computeScoreboard(updatedInningsBalls);
-    stateAfter = deriveInningsState(updatedInningsBalls, teams);
+    stateAfter = deriveInningsState(updatedInningsBalls, teams, { target });
 
     await client.query(
       `UPDATE matches
@@ -264,6 +319,10 @@ export async function generateNextBall(matchId) {
     nonStriker: stateAfter.nonStriker,
     bowler: stateAfter.bowler,
     partnership: stateAfter.partnership,
+    target: stateAfter.target,
+    requiredRunRate: stateAfter.requiredRunRate,
+    ballsRemaining: stateAfter.ballsRemaining,
+    chaseStatus: stateAfter.chaseStatus,
   });
 
   generateAndSaveCommentary(ball, scoreAfter).catch((err) =>
@@ -276,7 +335,7 @@ export async function generateNextBall(matchId) {
     );
   }
 
-  if (scoreAfter.wickets >= 10 || scoreAfter.legalBalls >= MAX_LEGAL_BALLS) {
+  if (stateAfter.complete) {
     generateAndSaveInningsSummary(matchId, savedRow.cycle, savedRow.innings).catch(
       (err) => console.error('Innings summary failed:', err.message)
     );

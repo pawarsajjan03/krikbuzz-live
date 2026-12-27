@@ -373,6 +373,16 @@ h2 {
   color: var(--gold);
   font-weight: 600;
 }
+.chase-status {
+  margin: 0 0 12px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
 .crease-bar {
   display: grid;
   grid-template-columns: 1fr;

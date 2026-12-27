@@ -21,12 +21,61 @@ function nextAvailableBatter(batters, startIdx, excluded) {
   return { name: null, nextIdx: batters.length };
 }
 
+export function isRunOutBall(ball) {
+  const text = ball?.dismissal_text ?? ball?.dismissalText ?? '';
+  return /^run\s+out\b/i.test(String(text).trim());
+}
+
+/**
+ * Pure helper computing innings 2 chase target, remaining balls, required run rate,
+ * and human-readable status line. Returns null when not in a chase.
+ */
+export function computeChaseInfo({
+  innings = 1,
+  runs = 0,
+  wickets = 0,
+  legalBalls = 0,
+  target = null,
+  battingTeam = '',
+  bowlingTeam = '',
+} = {}) {
+  if (innings !== 2 || !Number.isInteger(target) || target <= 0) {
+    return null;
+  }
+
+  const runsNeeded = Math.max(0, target - runs);
+  const ballsRemaining = Math.max(0, MAX_LEGAL_BALLS - legalBalls);
+  const requiredRunRate =
+    runsNeeded === 0
+      ? 0
+      : ballsRemaining > 0
+        ? Number((runsNeeded / (ballsRemaining / 6)).toFixed(2))
+        : null;
+
+  let status;
+  if (runs >= target) {
+    const wktsLeft = Math.max(0, 10 - wickets);
+    status = `${battingTeam} won by ${wktsLeft} wicket${wktsLeft === 1 ? '' : 's'}`;
+  } else if (wickets >= 10 || ballsRemaining === 0) {
+    if (runs === target - 1) {
+      status = 'Match tied';
+    } else {
+      const margin = target - 1 - runs;
+      status = `${bowlingTeam} won by ${margin} run${margin === 1 ? '' : 's'}`;
+    }
+  } else {
+    status = `${battingTeam} need ${runsNeeded} from ${ballsRemaining}`;
+  }
+
+  return { target, runsNeeded, ballsRemaining, requiredRunRate, status };
+}
+
 /**
  * Pure, restart-safe function that rebuilds striker, non-striker, bowler,
  * partnership, dismissed batters, and bowling over counts strictly from the
  * ordered balls array of a single (cycle, innings).
  */
-export function deriveInningsState(balls = [], inningsOrConfig = 1) {
+export function deriveInningsState(balls = [], inningsOrConfig = 1, { target = null } = {}) {
   const config =
     typeof inningsOrConfig === 'object' && inningsOrConfig !== null
       ? inningsOrConfig
@@ -119,7 +168,7 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1) {
     if (bw) {
       bw.runs += ballTotal;
       if (isLegal) bw.legalBalls += 1;
-      if (isWicket) bw.wickets += 1;
+      if (isWicket && !isRunOutBall(b)) bw.wickets += 1;
     }
 
     if (isWicket) {
@@ -166,7 +215,25 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1) {
     : ensureBowler(bowlers[0]);
 
   const overInProgress = legalBalls % 6 !== 0;
-  const complete = wickets >= 10 || legalBalls >= MAX_LEGAL_BALLS;
+  const inningsNumber =
+    balls.length > 0
+      ? (balls[0].innings ?? 1)
+      : target !== null
+        ? 2
+        : typeof inningsOrConfig === 'number'
+          ? inningsOrConfig
+          : 1;
+  const chase = computeChaseInfo({
+    innings: inningsNumber,
+    runs,
+    wickets,
+    legalBalls,
+    target,
+    battingTeam,
+    bowlingTeam,
+  });
+  const targetReached = Boolean(chase && runs >= chase.target);
+  const complete = wickets >= 10 || legalBalls >= MAX_LEGAL_BALLS || targetReached;
 
   return {
     battingTeam,
@@ -177,6 +244,10 @@ export function deriveInningsState(balls = [], inningsOrConfig = 1) {
     overs: formatOvers(legalBalls),
     runRate: legalBalls > 0 ? Number((runs / (legalBalls / 6)).toFixed(2)) : 0,
     complete,
+    target: chase?.target ?? null,
+    requiredRunRate: chase?.requiredRunRate ?? null,
+    ballsRemaining: chase?.ballsRemaining ?? null,
+    chaseStatus: chase?.status ?? null,
     striker: strikerStat
       ? { name: strikerStat.name, runs: strikerStat.runs, balls: strikerStat.balls }
       : null,

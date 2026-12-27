@@ -2,6 +2,7 @@ import { ALL_PLAYER_TOKENS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { WORD_NUMBERS } from './commentary.js';
+import { isRunOutBall } from './inningsEngine.js';
 import { callLlmJson } from './llm.js';
 import { computeScoreboard } from './scoreboard.js';
 
@@ -50,6 +51,15 @@ export async function computeInningsSummaryFacts(matchId, cycle, innings) {
     players.add(b.bowler);
     if (b.non_striker) players.add(b.non_striker);
     if (b.dismissed_batsman) players.add(b.dismissed_batsman);
+    if (b.dismissal_text) {
+      const cleanedText = String(b.dismissal_text);
+      for (const token of ALL_PLAYER_TOKENS) {
+        const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`\\b${escaped}\\b`, 'i').test(cleanedText)) {
+          players.add(token);
+        }
+      }
+    }
 
     const ballTotal = Number(b.runs || 0) + Number(b.extras || 0);
     overRuns.set(b.over, (overRuns.get(b.over) || 0) + ballTotal);
@@ -78,7 +88,7 @@ export async function computeInningsSummaryFacts(matchId, cycle, innings) {
     }
     bowl.runsConceded += ballTotal;
     if (b.is_legal) bowl.legalBalls += 1;
-    if (b.is_wicket) bowl.wickets += 1;
+    if (b.is_wicket && !isRunOutBall(b)) bowl.wickets += 1;
   }
 
   if (currentPartnership > biggestPartnership) biggestPartnership = currentPartnership;

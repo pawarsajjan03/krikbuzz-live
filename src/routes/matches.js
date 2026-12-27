@@ -51,6 +51,10 @@ router.get('/', async (_req, res) => {
           nonStriker: state.nonStriker,
           bowler: state.bowler,
           partnership: state.partnership,
+          target: state.target,
+          requiredRunRate: state.requiredRunRate,
+          ballsRemaining: state.ballsRemaining,
+          chaseStatus: state.chaseStatus,
           score: state.score,
         };
       })
@@ -167,6 +171,19 @@ router.get('/:id/scorecard', async (req, res) => {
       [matchId, cycle, innings]
     );
 
+    let target = null;
+    if (innings === 2) {
+      const inn1Res = await getPool().query(
+        `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(runs + extras), 0)::int AS total_runs
+         FROM balls
+         WHERE match_id = $1 AND cycle = $2 AND innings = 1`,
+        [matchId, cycle]
+      );
+      if (inn1Res.rows[0].cnt > 0) {
+        target = inn1Res.rows[0].total_runs + 1;
+      }
+    }
+
     const teams = getInningsTeams(innings);
     const payload = computeScorecard(ballsRes.rows, {
       matchId,
@@ -174,6 +191,7 @@ router.get('/:id/scorecard', async (req, res) => {
       innings,
       battingTeam: ballsRes.rows[0]?.batting_team || teams.battingTeam,
       bowlingTeam: teams.bowlingTeam,
+      target,
     });
     scorecardCache.set(cacheKey, payload);
     return res.status(200).json(payload);

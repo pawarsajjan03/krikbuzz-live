@@ -1,6 +1,6 @@
 import { getInningsTeams } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
-import { deriveInningsState } from './inningsEngine.js';
+import { deriveInningsState, isRunOutBall } from './inningsEngine.js';
 import { callLlmJson } from './llm.js';
 import { getCurrentState } from './matchState.js';
 import { computeScoreboard } from './scoreboard.js';
@@ -40,6 +40,10 @@ export async function buildMatchFacts(matchId, question = '') {
     nonStriker: state.nonStriker,
     bowler: state.bowler,
     partnership: state.partnership,
+    target: state.target,
+    requiredRunRate: state.requiredRunRate,
+    ballsRemaining: state.ballsRemaining,
+    chaseStatus: state.chaseStatus,
   };
 
   if (explicit && innings !== state.innings) {
@@ -53,7 +57,17 @@ export async function buildMatchFacts(matchId, question = '') {
     );
     balls = ballsRes.rows;
     score = computeScoreboard(balls);
-    const derived = deriveInningsState(balls, getInningsTeams(innings));
+    let target = null;
+    if (innings === 2) {
+      const inn1Res = await getPool().query(
+        `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(runs + extras), 0)::int AS total_runs
+         FROM balls
+         WHERE match_id = $1 AND cycle = $2 AND innings = 1`,
+        [matchId, cycle]
+      );
+      if (inn1Res.rows[0].cnt > 0) target = inn1Res.rows[0].total_runs + 1;
+    }
+    const derived = deriveInningsState(balls, getInningsTeams(innings), { target });
     engineMeta = {
       battingTeam: balls[balls.length - 1]?.batting_team || derived.battingTeam,
       bowlingTeam: derived.bowlingTeam,
@@ -61,6 +75,10 @@ export async function buildMatchFacts(matchId, question = '') {
       nonStriker: derived.nonStriker,
       bowler: derived.bowler,
       partnership: derived.partnership,
+      target: derived.target,
+      requiredRunRate: derived.requiredRunRate,
+      ballsRemaining: derived.ballsRemaining,
+      chaseStatus: derived.chaseStatus,
     };
   }
 
@@ -101,7 +119,7 @@ export async function buildMatchFacts(matchId, question = '') {
     }
     bowl.runsConceded += b.runs + b.extras;
     if (b.is_legal) bowl.legalBalls += 1;
-    if (b.is_wicket) bowl.wickets += 1;
+    if (b.is_wicket && !isRunOutBall(b)) bowl.wickets += 1;
   }
 
   const batsmen = [...batsmanMap.values()].sort(
@@ -148,6 +166,10 @@ export async function buildMatchFacts(matchId, question = '') {
     nonStriker: engineMeta.nonStriker,
     bowler: engineMeta.bowler,
     partnership: engineMeta.partnership,
+    target: engineMeta.target,
+    requiredRunRate: engineMeta.requiredRunRate,
+    ballsRemaining: engineMeta.ballsRemaining,
+    chaseStatus: engineMeta.chaseStatus,
     score: {
       innings,
       cycle,
@@ -201,6 +223,15 @@ export function answerFromRules(question, facts) {
       return `${scopeLabel}, no deliveries have been bowled yet.`;
     }
     return `${scopeLabel}, on the last ball (${lastBall.over}.${lastBall.ball}), ${lastBall.bowler} bowled to ${lastBall.batsman} for ${lastBall.runs} runs and ${lastBall.extras} extras${lastBall.isWicket ? ' (WICKET)' : ''}.`;
+  }
+
+  if (/\b(target|required\s*run\s*rate|rrr|need\s*to\s*win|chase)\b/.test(q)) {
+    if (facts.target !== null && facts.chaseStatus) {
+      const rrrText =
+        facts.requiredRunRate !== null ? ` (RRR ${facts.requiredRunRate})` : '';
+      return `${scopeLabel}, target is ${facts.target}: ${facts.chaseStatus}${rrrText}.`;
+    }
+    return `${scopeLabel}, this is the first innings, so no chase target has been set yet.`;
   }
 
   if (/\b(who\s*is\s*batting|at\s*the\s*crease|current\s*batters?|on\s*strike)\b/.test(q)) {
