@@ -35,8 +35,8 @@ describe('AI quota protection', () => {
   const sampleBall = {
     seq: 1,
     matchId: 'demo',
-    batsman: 'Gill',
-    bowler: 'Starc',
+    batsman: 'Aarav Deshmukh',
+    bowler: 'Vikram Rathore',
     runs: 4,
     extras: 0,
     isLegal: true,
@@ -72,7 +72,7 @@ describe('AI quota protection', () => {
       timestamps: [],
       llmCall: async () => {
         called = true;
-        return { commentary: 'FOUR! Gill hits Starc.' };
+        return { commentary: 'FOUR! Aarav Deshmukh hits Vikram Rathore.' };
       },
     });
     assert.equal(called, false);
@@ -129,7 +129,7 @@ describe('AI quota protection', () => {
       timestamps: [],
       llmCall: async () => {
         calls += 1;
-        return { commentary: 'FOUR! Gill hits Starc.' };
+        return { commentary: 'FOUR! Aarav Deshmukh hits Vikram Rathore.' };
       },
     });
     assert.equal(calls, 1);

@@ -88,8 +88,16 @@
         <div id="scoreboard-box" class="hero-content hidden">
           <div class="hero-top">
             <div>
-              <h1 id="match-title" class="match-title">India vs Australia (Live Demo)</h1>
-              <span id="cycle-label" class="cycle-label">Cycle 1</span>
+              <h1 id="match-title" class="match-title">Bhopal Blazers vs Jaipur Thunder</h1>
+              <div class="meta-row">
+                <span id="match-venue" class="meta-text">Horizon Cricket Ground, Indore</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span id="match-format" class="meta-text">T20</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span id="cycle-label" class="meta-text tabular">Cycle 1</span>
+                <span class="sim-pill">Simulated feed</span>
+              </div>
+              <p id="toss-line" class="toss-line">Bhopal Blazers won the toss and chose to bat</p>
             </div>
             <span id="innings-badge" class="innings-badge">Innings 1</span>
           </div>
@@ -99,6 +107,32 @@
             <div class="stat-pills">
               <span class="stat-pill tabular"><span class="pill-k">OV</span> <strong id="score-overs">0.0</strong></span>
               <span class="stat-pill tabular"><span class="pill-k">RR</span> <strong id="score-rr">0.00</strong></span>
+            </div>
+          </div>
+
+          <div id="crease-bar" class="crease-bar hidden">
+            <div class="crease-col">
+              <div class="crease-item tabular">
+                <span class="crease-k">BAT</span>
+                <strong id="crease-striker">-</strong>
+                <span id="crease-striker-stat" class="crease-stat">0 (0)</span>
+              </div>
+              <div class="crease-item tabular">
+                <span class="crease-k crease-k-spacer" aria-hidden="true"></span>
+                <span id="crease-nonstriker">-</span>
+                <span id="crease-nonstriker-stat" class="crease-stat">0 (0)</span>
+              </div>
+            </div>
+            <div class="crease-col crease-col-right">
+              <div class="crease-item tabular">
+                <span class="crease-k">BOWL</span>
+                <strong id="crease-bowler">-</strong>
+                <span id="crease-bowler-stat" class="crease-stat">0/0 (0.0)</span>
+              </div>
+              <div class="crease-item tabular">
+                <span class="crease-k">P'SHIP</span>
+                <span id="crease-pship" class="crease-stat">0 (0)</span>
+              </div>
             </div>
           </div>
 
@@ -199,7 +233,7 @@
           <div id="sc-content" class="sc-content hidden">
             <div class="table-scroll">
               <table class="sc-table">
-                <caption>Batting</caption>
+                <caption id="sc-batting-caption">Batting</caption>
                 <thead>
                   <tr>
                     <th scope="col">Batter</th>
@@ -227,7 +261,7 @@
 
             <div class="table-scroll">
               <table class="sc-table">
-                <caption>Bowling</caption>
+                <caption id="sc-bowling-caption">Bowling</caption>
                 <thead>
                   <tr>
                     <th scope="col">Bowler</th>

@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS matches (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'live',
+  venue TEXT,
+  team_a TEXT,
+  team_b TEXT,
+  format TEXT,
   current_cycle INT NOT NULL DEFAULT 1,
   current_innings INT NOT NULL DEFAULT 1,
   current_over INT NOT NULL DEFAULT 0,
@@ -22,6 +26,10 @@ CREATE TABLE IF NOT EXISTS matches (
 
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS current_cycle INT NOT NULL DEFAULT 1;
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS last_seq INT NOT NULL DEFAULT 0;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS venue TEXT;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS team_a TEXT;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS team_b TEXT;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS format TEXT;
 
 CREATE TABLE IF NOT EXISTS balls (
   id BIGSERIAL PRIMARY KEY,
@@ -32,12 +40,15 @@ CREATE TABLE IF NOT EXISTS balls (
   over INT NOT NULL,
   ball_in_over INT NOT NULL,
   batsman TEXT NOT NULL,
+  non_striker TEXT,
   bowler TEXT NOT NULL,
+  batting_team TEXT,
   runs INT NOT NULL,
   extras INT NOT NULL DEFAULT 0,
   is_legal BOOLEAN NOT NULL,
   is_wicket BOOLEAN NOT NULL,
   dismissed_batsman TEXT,
+  dismissal_text TEXT,
   commentary TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (match_id, seq)
@@ -45,6 +56,9 @@ CREATE TABLE IF NOT EXISTS balls (
 
 ALTER TABLE balls ADD COLUMN IF NOT EXISTS cycle INT NOT NULL DEFAULT 1;
 ALTER TABLE balls ADD COLUMN IF NOT EXISTS dismissed_batsman TEXT;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS non_striker TEXT;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS dismissal_text TEXT;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS batting_team TEXT;
 
 CREATE TABLE IF NOT EXISTS predictions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

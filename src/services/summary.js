@@ -1,6 +1,7 @@
+import { ALL_PLAYER_TOKENS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
-import { KNOWN_PLAYERS, WORD_NUMBERS } from './commentary.js';
+import { WORD_NUMBERS } from './commentary.js';
 import { callLlmJson } from './llm.js';
 import { computeScoreboard } from './scoreboard.js';
 
@@ -22,7 +23,8 @@ function getWordNumberRegex() {
  */
 export async function computeInningsSummaryFacts(matchId, cycle, innings) {
   const res = await getPool().query(
-    `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket
+    `SELECT seq, cycle, innings, over, ball_in_over, batsman, non_striker, bowler,
+            batting_team, runs, extras, is_legal, is_wicket, dismissed_batsman, dismissal_text
      FROM balls
      WHERE match_id = $1 AND cycle = $2 AND innings = $3
      ORDER BY seq ASC`,
@@ -46,6 +48,8 @@ export async function computeInningsSummaryFacts(matchId, cycle, innings) {
   for (const b of balls) {
     players.add(b.batsman);
     players.add(b.bowler);
+    if (b.non_striker) players.add(b.non_striker);
+    if (b.dismissed_batsman) players.add(b.dismissed_batsman);
 
     const ballTotal = Number(b.runs || 0) + Number(b.extras || 0);
     overRuns.set(b.over, (overRuns.get(b.over) || 0) + ballTotal);
@@ -159,7 +163,16 @@ export function areHighlightsValid(highlights, facts) {
   if (!Array.isArray(highlights) || highlights.length !== 3) return false;
 
   const allowedNumbers = collectAllowedNumbers(facts);
-  const allowedPlayers = new Set((facts.players || []).map((p) => p.toLowerCase()));
+  const allowedPlayers = new Set();
+  for (const p of facts.players || []) {
+    if (!p) continue;
+    const textVal = String(p).trim();
+    allowedPlayers.add(textVal.toLowerCase());
+    for (const part of textVal.split(/\s+/)) {
+      const cleaned = part.replace(/[^a-z]/gi, '').toLowerCase();
+      if (cleaned) allowedPlayers.add(cleaned);
+    }
+  }
 
   for (const raw of highlights) {
     if (typeof raw !== 'string') return false;
@@ -177,9 +190,10 @@ export function areHighlightsValid(highlights, facts) {
       if (!allowedNumbers.has(numeric)) return false;
     }
 
-    for (const player of KNOWN_PLAYERS) {
-      const regex = new RegExp(`\\b${player}\\b`, 'i');
-      if (regex.test(text) && !allowedPlayers.has(player.toLowerCase())) {
+    for (const playerToken of ALL_PLAYER_TOKENS) {
+      const escaped = playerToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+      if (regex.test(text) && !allowedPlayers.has(playerToken.toLowerCase())) {
         return false;
       }
     }

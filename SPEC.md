@@ -44,7 +44,25 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
 - `GET /api/matches`
   - **Response (`200`)**:
     ```json
-    { "matches": [ { "id": "demo", "title": "...", "status": "live", "score": {...} } ] }
+    {
+      "matches": [
+        {
+          "id": "demo",
+          "title": "Bhopal Blazers vs Jaipur Thunder",
+          "venue": "Horizon Cricket Ground, Indore",
+          "format": "T20",
+          "toss": "Bhopal Blazers won the toss and chose to bat",
+          "status": "live",
+          "battingTeam": "Bhopal Blazers",
+          "bowlingTeam": "Jaipur Thunder",
+          "striker": { "name": "Aarav Deshmukh", "runs": 12, "balls": 8 },
+          "nonStriker": { "name": "Rohan Kulkarni", "runs": 5, "balls": 6 },
+          "bowler": { "name": "Vikram Rathore", "overs": "1.2", "runs": 10, "wickets": 0 },
+          "partnership": { "runs": 17, "balls": 14 },
+          "score": {...}
+        }
+      ]
+    }
     ```
 - `GET /api/matches/:id/balls?since=<seq>` (optional `&last=<N>`, max `200`)
   - Returns every ball strictly after `seq` in ascending `seq` order. If `last=<N>` is provided, returns only the most recent `N` balls (capped at `200`) in ascending `seq` order.
@@ -82,7 +100,7 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "commentary": "..."
     }
     ```
-  - Server-authoritative scoreboard updates are broadcast after each ball as:
+  - Server-authoritative scoreboard updates are broadcast after each ball as (existing fields preserved, crease fields added):
     ```json
     {
       "type": "score",
@@ -94,7 +112,16 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "wickets": 1,
       "overs": "2.1",
       "runRate": 11.08,
-      "legalBalls": 13
+      "legalBalls": 13,
+      "title": "Bhopal Blazers vs Jaipur Thunder",
+      "venue": "Horizon Cricket Ground, Indore",
+      "format": "T20",
+      "battingTeam": "Bhopal Blazers",
+      "bowlingTeam": "Jaipur Thunder",
+      "striker": { "name": "Aarav Deshmukh", "runs": 12, "balls": 7 },
+      "nonStriker": { "name": "Kabir Nair", "runs": 6, "balls": 4 },
+      "bowler": { "name": "Kartik Dubey", "overs": "0.1", "runs": 4, "wickets": 0 },
+      "partnership": { "runs": 10, "balls": 5 }
     }
     ```
   - When an innings ends, an AI innings summary with 3 grounded highlights is broadcast as:

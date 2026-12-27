@@ -82,7 +82,10 @@ function formatOverString(legalBalls) {
  * and current-over scorecard from balls of a single (cycle, innings).
  * Reuses computeScoreboard() so totals always match GET /api/matches.
  */
-export function computeScorecard(balls, { matchId = 'demo', cycle = 1, innings = 1 } = {}) {
+export function computeScorecard(
+  balls,
+  { matchId = 'demo', cycle = 1, innings = 1, battingTeam = null, bowlingTeam = null } = {}
+) {
   const list = balls || [];
   const totalSummary = computeScoreboard(list);
   const total = {
@@ -99,6 +102,7 @@ export function computeScorecard(balls, { matchId = 'demo', cycle = 1, innings =
   const bowlingMap = new Map();
   const overTracker = new Map(); // `${bowler}:${over}` -> { bowler, legalBalls, runs }
   const fallOfWickets = [];
+  const dismissedBatters = new Set();
 
   let wides = 0;
   let noBalls = 0;
@@ -185,19 +189,24 @@ export function computeScorecard(balls, { matchId = 'demo', cycle = 1, innings =
 
     if (isWicket) {
       bowler.wickets += 1;
-      wicketCount += 1;
       const dismissedName =
         b.dismissed_batsman ?? b.dismissedBatsman ?? b.batsman;
+      const dismissalText =
+        b.dismissal_text ?? b.dismissalText ?? `b ${b.bowler}`;
       const dismissed = ensureBatter(dismissedName);
       dismissed.out = true;
-      dismissed.dismissal = `b ${b.bowler}`;
+      dismissed.dismissal = dismissalText;
 
-      fallOfWickets.push({
-        wicket: wicketCount,
-        runs: cumRuns,
-        over: formatOverString(cumLegal),
-        batsman: dismissedName,
-      });
+      if (!dismissedBatters.has(dismissedName)) {
+        dismissedBatters.add(dismissedName);
+        wicketCount += 1;
+        fallOfWickets.push({
+          wicket: wicketCount,
+          runs: cumRuns,
+          over: formatOverString(cumLegal),
+          batsman: dismissedName,
+        });
+      }
     }
   }
 
@@ -242,12 +251,16 @@ export function computeScorecard(balls, { matchId = 'demo', cycle = 1, innings =
       isLegal: Boolean(b.is_legal ?? b.isLegal),
       isWicket: Boolean(b.is_wicket ?? b.isWicket),
       dismissedBatsman: b.dismissed_batsman ?? b.dismissedBatsman ?? null,
+      dismissalText: b.dismissal_text ?? b.dismissalText ?? null,
+      nonStriker: b.non_striker ?? b.nonStriker ?? null,
     }));
 
   return {
     matchId,
     cycle,
     innings,
+    ...(battingTeam ? { battingTeam } : {}),
+    ...(bowlingTeam ? { bowlingTeam } : {}),
     complete,
     total,
     batting,

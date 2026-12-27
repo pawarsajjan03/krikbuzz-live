@@ -1,22 +1,11 @@
+import { ALL_PLAYER_NAMES, ALL_PLAYER_TOKENS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { getMatchViewerCount } from '../ws/hub.js';
 import { callLlmJson } from './llm.js';
 import { canCommentaryUseBudget, recordLlmError } from './llmBudget.js';
 
-export const KNOWN_PLAYERS = [
-  'Rohit',
-  'Virat',
-  'Surya',
-  'Gill',
-  'Hardik',
-  'Pant',
-  'Starc',
-  'Cummins',
-  'Hazlewood',
-  'Zampa',
-  'Marsh',
-];
+export const KNOWN_PLAYERS = ALL_PLAYER_NAMES;
 
 const commentaryCallTimestamps = [];
 
@@ -25,6 +14,9 @@ const commentaryCallTimestamps = [];
  */
 export function buildTemplateCommentary(ball) {
   if (ball.isWicket) {
+    if (ball.dismissalText) {
+      return `OUT! ${ball.batsman} (${ball.dismissalText}) has to walk back!`;
+    }
     return `OUT! ${ball.bowler} strikes and ${ball.batsman} has to walk back!`;
   }
   if (!ball.isLegal) {
@@ -198,14 +190,27 @@ export function isCommentaryValid(text, ball, score) {
     }
   }
 
-  const allowedPlayers = new Set([
-    String(ball.batsman).toLowerCase(),
-    String(ball.bowler).toLowerCase(),
-  ]);
+  const allowedPlayers = new Set();
+  const addTokens = (value) => {
+    if (!value) return;
+    const textVal = String(value).trim();
+    if (!textVal) return;
+    allowedPlayers.add(textVal.toLowerCase());
+    for (const part of textVal.split(/\s+/)) {
+      const cleaned = part.replace(/[^a-z]/gi, '').toLowerCase();
+      if (cleaned) allowedPlayers.add(cleaned);
+    }
+  };
+  addTokens(ball.batsman);
+  addTokens(ball.bowler);
+  if (ball.dismissalText) {
+    addTokens(ball.dismissalText);
+  }
 
-  for (const player of KNOWN_PLAYERS) {
-    const regex = new RegExp(`\\b${player}\\b`, 'i');
-    if (regex.test(trimmed) && !allowedPlayers.has(player.toLowerCase())) {
+  for (const playerToken of ALL_PLAYER_TOKENS) {
+    const escaped = playerToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    if (regex.test(trimmed) && !allowedPlayers.has(playerToken.toLowerCase())) {
       return false;
     }
   }
@@ -271,6 +276,7 @@ export async function generateCommentaryLine(
     extras: ball.extras,
     isLegal: ball.isLegal,
     isWicket: ball.isWicket,
+    ...(ball.dismissalText ? { dismissalText: ball.dismissalText } : {}),
     over: ball.over,
     ball: ball.ball,
     score: {

@@ -33,10 +33,10 @@ describe('AI innings summary (G2)', () => {
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
        VALUES
-         ($1, 1, 1, 1, 0, 1, 'Virat', 'Starc', 4, 0, true, false),
-         ($1, 2, 1, 1, 0, 2, 'Virat', 'Starc', 6, 0, true, false),
-         ($1, 3, 1, 1, 0, 3, 'Virat', 'Starc', 0, 0, true, true),
-         ($1, 4, 1, 1, 0, 4, 'Rohit', 'Starc', 2, 0, true, false)`,
+         ($1, 1, 1, 1, 0, 1, 'Kabir Nair', 'Vikram Rathore', 4, 0, true, false),
+         ($1, 2, 1, 1, 0, 2, 'Kabir Nair', 'Vikram Rathore', 6, 0, true, false),
+         ($1, 3, 1, 1, 0, 3, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, true),
+         ($1, 4, 1, 1, 0, 4, 'Rohan Kulkarni', 'Vikram Rathore', 2, 0, true, false)`,
       [matchId]
     );
 
@@ -76,9 +76,9 @@ describe('AI innings summary (G2)', () => {
     const created = await generateAndSaveInningsSummary(matchId, 1, 1, {
       llmCall: async () => ({
         highlights: [
-          'Virat smashed 999 runs in an unforgettable knock.',
-          'Starc took 1 wicket.',
-          'Rohit scored 2 runs.',
+          'Kabir Nair smashed 999 runs in an unforgettable knock.',
+          'Vikram Rathore took 1 wicket.',
+          'Rohan Kulkarni scored 2 runs.',
         ],
       }),
     });
@@ -108,7 +108,7 @@ describe('AI innings summary (G2)', () => {
     // Seed innings 2 and call twice concurrently
     await getPool().query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
-       VALUES ($1, 5, 1, 2, 0, 1, 'Gill', 'Cummins', 4, 0, true, false)`,
+       VALUES ($1, 5, 1, 2, 0, 1, 'Arjun Malhotra', 'Ishaan Menon', 4, 0, true, false)`,
       [matchId]
     );
 
@@ -116,7 +116,7 @@ describe('AI innings summary (G2)', () => {
       generateAndSaveInningsSummary(matchId, 1, 2, {
         llmCall: async () => ({
           highlights: [
-            'Gill hit 4 runs off Cummins.',
+            'Arjun Malhotra hit 4 runs off Ishaan Menon.',
             'Total finished at 4/0 in 0.1 overs.',
             'Highest over was Over 1 with 4 runs.',
           ],
@@ -125,7 +125,7 @@ describe('AI innings summary (G2)', () => {
       generateAndSaveInningsSummary(matchId, 1, 2, {
         llmCall: async () => ({
           highlights: [
-            'Gill hit 4 runs off Cummins.',
+            'Arjun Malhotra hit 4 runs off Ishaan Menon.',
             'Total finished at 4/0 in 0.1 overs.',
             'Highest over was Over 1 with 4 runs.',
           ],
@@ -154,8 +154,8 @@ describe('AI innings summary (G2)', () => {
       wickets: 2,
       overs: '10.0',
       runRate: 10,
-      topScorer: { name: 'Virat', runs: 50, balls: 30 },
-      bestBowler: { name: 'Starc', wickets: 2, runsConceded: 20 },
+      topScorer: { name: 'Kabir Nair', runs: 50, balls: 30 },
+      bestBowler: { name: 'Vikram Rathore', wickets: 2, runsConceded: 20 },
       highestOver: { humanOver: 5, runs: 18 },
       biggestPartnership: 60,
     };

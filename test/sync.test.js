@@ -71,7 +71,7 @@ describe('Live scoreboard, predictions, and ask sync', () => {
     const values = [];
     const params = [matchId];
     for (let i = 1; i <= 10; i += 1) {
-      values.push(`($1, ${i}, 1, 1, ${Math.floor((i - 1) / 6)}, ${((i - 1) % 6) + 1}, 'Virat', 'Starc', 0, 0, true, true)`);
+      values.push(`($1, ${i}, 1, 1, ${Math.floor((i - 1) / 6)}, ${((i - 1) % 6) + 1}, 'Kabir Nair', 'Vikram Rathore', 0, 0, true, true)`);
     }
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)
@@ -133,7 +133,7 @@ describe('Live scoreboard, predictions, and ask sync', () => {
     const values = [];
     for (let i = 1; i <= 10; i += 1) {
       seq += 1;
-      values.push(`($1, ${seq}, 1, 2, ${Math.floor((i - 1) / 6) + 1}, ${((i - 1) % 6) + 1}, 'Rohit', 'Cummins', 0, 0, true, true)`);
+      values.push(`($1, ${seq}, 1, 2, ${Math.floor((i - 1) / 6) + 1}, ${((i - 1) % 6) + 1}, 'Arjun Malhotra', 'Ishaan Menon', 0, 0, true, true)`);
     }
     await pool.query(
       `INSERT INTO balls (match_id, seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket)

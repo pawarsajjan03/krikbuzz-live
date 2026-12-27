@@ -1,0 +1,248 @@
+import { getInningsTeams } from '../config/matchConfig.js';
+import { MAX_LEGAL_BALLS } from './scoreboard.js';
+
+export const MAX_OVERS_PER_BOWLER = 4;
+
+function formatOvers(legalBalls) {
+  return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+}
+
+function nextAvailableBatter(batters, startIdx, excluded) {
+  for (let i = startIdx; i < batters.length; i += 1) {
+    if (!excluded.has(batters[i])) {
+      return { name: batters[i], nextIdx: i + 1 };
+    }
+  }
+  for (const name of batters) {
+    if (!excluded.has(name)) {
+      return { name, nextIdx: batters.length };
+    }
+  }
+  return { name: null, nextIdx: batters.length };
+}
+
+/**
+ * Pure, restart-safe function that rebuilds striker, non-striker, bowler,
+ * partnership, dismissed batters, and bowling over counts strictly from the
+ * ordered balls array of a single (cycle, innings).
+ */
+export function deriveInningsState(balls = [], inningsOrConfig = 1) {
+  const config =
+    typeof inningsOrConfig === 'object' && inningsOrConfig !== null
+      ? inningsOrConfig
+      : getInningsTeams(inningsOrConfig);
+
+  const { battingTeam, bowlingTeam, batters, bowlers } = config;
+
+  const batterStats = new Map();
+  const bowlerStats = new Map();
+  const dismissedSet = new Set();
+
+  const ensureBatter = (name) => {
+    if (!name) return null;
+    let stat = batterStats.get(name);
+    if (!stat) {
+      stat = { name, runs: 0, balls: 0 };
+      batterStats.set(name, stat);
+    }
+    return stat;
+  };
+
+  const ensureBowler = (name) => {
+    if (!name) return null;
+    let stat = bowlerStats.get(name);
+    if (!stat) {
+      stat = { name, legalBalls: 0, runs: 0, wickets: 0 };
+      bowlerStats.set(name, stat);
+    }
+    return stat;
+  };
+
+  // Seed opening pair from batting order 1 & 2
+  let striker = batters[0];
+  let nonStriker = batters[1];
+  let nextBatterIdx = 2;
+  ensureBatter(striker);
+  ensureBatter(nonStriker);
+
+  let runs = 0;
+  let wickets = 0;
+  let legalBalls = 0;
+  let partnership = { runs: 0, balls: 0 };
+  let currentBowlerName = null;
+  let lastCompletedOverBowler = null;
+  let lastOver = 0;
+  let usedConfigRoster = true;
+
+  for (const b of balls) {
+    const isLegal = Boolean(b.is_legal ?? b.isLegal);
+    const isWicket = Boolean(b.is_wicket ?? b.isWicket);
+    const batRuns = Number(b.runs || 0);
+    const extraRuns = Number(b.extras || 0);
+    const ballTotal = batRuns + extraRuns;
+    const savedStriker = b.batsman;
+    const savedNonStriker = b.non_striker ?? b.nonStriker ?? null;
+
+    if (savedNonStriker) {
+      // Modern rows record exact crease occupants; keep them authoritative
+      striker = savedStriker;
+      nonStriker = savedNonStriker;
+      usedConfigRoster = batters.includes(striker) && batters.includes(nonStriker);
+    } else if (savedStriker) {
+      // Legacy rows without non_striker: still track stats safely
+      striker = savedStriker;
+      if (!batters.includes(savedStriker)) {
+        usedConfigRoster = false;
+      }
+    }
+
+    ensureBatter(striker);
+    ensureBatter(nonStriker);
+
+    const bBowler = b.bowler;
+    currentBowlerName = bBowler || currentBowlerName;
+    lastOver = b.over ?? lastOver;
+
+    runs += ballTotal;
+    if (isLegal) legalBalls += 1;
+
+    partnership.runs += ballTotal;
+    if (isLegal) partnership.balls += 1;
+
+    const st = ensureBatter(striker);
+    if (st) {
+      st.runs += batRuns;
+      if (isLegal) st.balls += 1;
+    }
+
+    const bw = ensureBowler(bBowler);
+    if (bw) {
+      bw.runs += ballTotal;
+      if (isLegal) bw.legalBalls += 1;
+      if (isWicket) bw.wickets += 1;
+    }
+
+    if (isWicket) {
+      wickets += 1;
+      const dismissedName =
+        b.dismissed_batsman ?? b.dismissedBatsman ?? striker;
+      if (dismissedName) dismissedSet.add(dismissedName);
+      partnership = { runs: 0, balls: 0 };
+
+      // Bring in the next batter who has never been dismissed and is not at the crease
+      const excluded = new Set(dismissedSet);
+      if (striker && striker !== dismissedName) excluded.add(striker);
+      if (nonStriker && nonStriker !== dismissedName) excluded.add(nonStriker);
+
+      const incoming = nextAvailableBatter(batters, nextBatterIdx, excluded);
+      nextBatterIdx = incoming.nextIdx;
+
+      if (incoming.name) {
+        ensureBatter(incoming.name);
+        if (dismissedName === nonStriker) {
+          nonStriker = incoming.name;
+        } else {
+          striker = incoming.name;
+        }
+      }
+    } else if (batRuns % 2 === 1) {
+      // Odd runs off the bat rotate the strike
+      [striker, nonStriker] = [nonStriker, striker];
+    }
+
+    // End of over swaps strike and locks out that bowler for the next over
+    if (isLegal && legalBalls % 6 === 0) {
+      [striker, nonStriker] = [nonStriker, striker];
+      lastCompletedOverBowler = bBowler;
+    }
+  }
+
+  // If the innings had pre-migration players not in the fictional roster,
+  // expose the actual crease pair derived from those balls while keeping new balls clean.
+  const strikerStat = striker ? ensureBatter(striker) : null;
+  const nonStrikerStat = nonStriker ? ensureBatter(nonStriker) : null;
+  const bowlerStat = currentBowlerName
+    ? ensureBowler(currentBowlerName)
+    : ensureBowler(bowlers[0]);
+
+  const overInProgress = legalBalls % 6 !== 0;
+  const complete = wickets >= 10 || legalBalls >= MAX_LEGAL_BALLS;
+
+  return {
+    battingTeam,
+    bowlingTeam,
+    runs,
+    wickets,
+    legalBalls,
+    overs: formatOvers(legalBalls),
+    runRate: legalBalls > 0 ? Number((runs / (legalBalls / 6)).toFixed(2)) : 0,
+    complete,
+    striker: strikerStat
+      ? { name: strikerStat.name, runs: strikerStat.runs, balls: strikerStat.balls }
+      : null,
+    nonStriker: nonStrikerStat
+      ? { name: nonStrikerStat.name, runs: nonStrikerStat.runs, balls: nonStrikerStat.balls }
+      : null,
+    bowler: bowlerStat
+      ? {
+          name: bowlerStat.name,
+          overs: formatOvers(bowlerStat.legalBalls),
+          runs: bowlerStat.runs,
+          wickets: bowlerStat.wickets,
+        }
+      : null,
+    partnership,
+    dismissedSet,
+    nextBatterIdx,
+    activeOverBowler: overInProgress ? currentBowlerName : null,
+    lastCompletedOverBowler,
+    bowlerStats,
+    usedConfigRoster,
+    lastOver,
+    batters,
+    bowlers,
+  };
+}
+
+/**
+ * Pick the next legal bowler respecting:
+ * - max 4 overs (24 legal balls) per bowler
+ * - never the same bowler in two consecutive overs
+ * - keeps the same bowler throughout an unfinished over
+ */
+export function selectNextBowler(state, targetOver) {
+  const { bowlers, bowlerStats, activeOverBowler, lastCompletedOverBowler } = state;
+
+  if (
+    activeOverBowler &&
+    bowlers.includes(activeOverBowler)
+  ) {
+    const stat = bowlerStats.get(activeOverBowler);
+    if (!stat || stat.legalBalls < MAX_OVERS_PER_BOWLER * 6) {
+      return activeOverBowler;
+    }
+  }
+
+  const eligible = bowlers.filter((name) => {
+    if (name === lastCompletedOverBowler) return false;
+    const legal = bowlerStats.get(name)?.legalBalls || 0;
+    return legal < MAX_OVERS_PER_BOWLER * 6;
+  });
+
+  const pool = eligible.length > 0
+    ? eligible
+    : bowlers.filter((name) => (bowlerStats.get(name)?.legalBalls || 0) < MAX_OVERS_PER_BOWLER * 6);
+
+  if (pool.length === 0) {
+    return bowlers[targetOver % bowlers.length];
+  }
+
+  // Pick bowler with fewest legal balls so all 20 overs distribute naturally across 6 bowlers
+  pool.sort((a, b) => {
+    const diff = (bowlerStats.get(a)?.legalBalls || 0) - (bowlerStats.get(b)?.legalBalls || 0);
+    if (diff !== 0) return diff;
+    return bowlers.indexOf(a) - bowlers.indexOf(b);
+  });
+
+  return pool[0];
+}

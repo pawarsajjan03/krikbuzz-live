@@ -10,8 +10,10 @@
     balls: [],
     score: null,
     seenSeqs: new Set(),
+    pendingCommentary: new Map(),
     lastSeq: 0,
     reconnectAttempt: 0,
+    reconnectTimer: null,
     ws: null,
     selectedBucket: null,
     nextPred: null,
@@ -207,11 +209,41 @@
     const s = state.score;
     if (!s) return;
 
-    $('innings-badge').textContent = `Innings ${s.innings}`;
+    if (s.title) $('match-title').textContent = s.title;
+    if (s.venue) $('match-venue').textContent = s.venue;
+    if (s.format) $('match-format').textContent = s.format;
+    if (s.toss) {
+      $('toss-line').textContent = s.toss;
+      $('toss-line').classList.remove('hidden');
+    }
+
+    $('innings-badge').textContent = s.battingTeam
+      ? `${s.battingTeam} · Inn ${s.innings}`
+      : `Innings ${s.innings}`;
     $('cycle-label').textContent = `Cycle ${s.cycle ?? 1}`;
     $('score-runs-wkts').textContent = `${s.runs}/${s.wickets}`;
     $('score-overs').textContent = s.overs;
     $('score-rr').textContent = Number(s.runRate || 0).toFixed(2);
+
+    const hasCrease = Boolean(s.striker || s.nonStriker || s.bowler);
+    $('crease-bar').classList.toggle('hidden', !hasCrease);
+    if (hasCrease) {
+      $('crease-striker').textContent = s.striker ? `${s.striker.name}*` : '-';
+      $('crease-striker-stat').textContent = s.striker
+        ? `${s.striker.runs} (${s.striker.balls})`
+        : '';
+      $('crease-nonstriker').textContent = s.nonStriker ? s.nonStriker.name : '-';
+      $('crease-nonstriker-stat').textContent = s.nonStriker
+        ? `${s.nonStriker.runs} (${s.nonStriker.balls})`
+        : '';
+      $('crease-bowler').textContent = s.bowler ? s.bowler.name : '-';
+      $('crease-bowler-stat').textContent = s.bowler
+        ? `${s.bowler.wickets}/${s.bowler.runs} (${s.bowler.overs})`
+        : '';
+      $('crease-pship').textContent = s.partnership
+        ? `${s.partnership.runs} (${s.partnership.balls})`
+        : '0 (0)';
+    }
 
     const legalInOver = (s.legalBalls || 0) % 6;
     const displayBalls = legalInOver === 0 && (s.legalBalls || 0) > 0 && state.balls.length > 0 ? 6 : legalInOver;
@@ -254,6 +286,16 @@
       overs: nextScore.overs ?? '0.0',
       runRate: nextScore.runRate ?? 0,
       legalBalls: nextScore.legalBalls ?? 0,
+      title: nextScore.title ?? prev?.title ?? null,
+      venue: nextScore.venue ?? prev?.venue ?? null,
+      format: nextScore.format ?? prev?.format ?? null,
+      toss: nextScore.toss ?? prev?.toss ?? null,
+      battingTeam: nextScore.battingTeam ?? prev?.battingTeam ?? null,
+      bowlingTeam: nextScore.bowlingTeam ?? prev?.bowlingTeam ?? null,
+      striker: nextScore.striker !== undefined ? nextScore.striker : (prev?.striker ?? null),
+      nonStriker: nextScore.nonStriker !== undefined ? nextScore.nonStriker : (prev?.nonStriker ?? null),
+      bowler: nextScore.bowler !== undefined ? nextScore.bowler : (prev?.bowler ?? null),
+      partnership: nextScore.partnership !== undefined ? nextScore.partnership : (prev?.partnership ?? null),
     };
 
     renderScoreboard(true);
@@ -370,6 +412,16 @@
           cycle: match.currentCycle ?? match.score.cycle ?? 1,
           innings: match.currentInnings ?? match.score.innings ?? 1,
           over: match.currentOver ?? match.score.over ?? 0,
+          title: match.title,
+          venue: match.venue,
+          format: match.format,
+          toss: match.toss,
+          battingTeam: match.battingTeam,
+          bowlingTeam: match.bowlingTeam,
+          striker: match.striker,
+          nonStriker: match.nonStriker,
+          bowler: match.bowler,
+          partnership: match.partnership,
         });
       }
     } catch {
@@ -444,6 +496,12 @@
 
     $('sc-inn-1').setAttribute('aria-pressed', String(data.innings === 1));
     $('sc-inn-2').setAttribute('aria-pressed', String(data.innings === 2));
+    $('sc-batting-caption').textContent = data.battingTeam
+      ? `Batting — ${data.battingTeam}`
+      : 'Batting';
+    $('sc-bowling-caption').textContent = data.bowlingTeam
+      ? `Bowling — ${data.bowlingTeam}`
+      : 'Bowling';
 
     if (!data.batting || data.batting.length === 0) {
       $('sc-content').classList.add('hidden');
@@ -455,7 +513,14 @@
     $('sc-content').classList.remove('hidden');
 
     const lastBall = data.currentOver?.length ? data.currentOver[data.currentOver.length - 1] : null;
-    const strikerName = !data.complete && lastBall ? lastBall.batsman : null;
+    const isCurrentInnings =
+      state.score &&
+      data.innings === state.score.innings &&
+      data.cycle === state.score.cycle;
+    const strikerName =
+      !data.complete
+        ? (isCurrentInnings && state.score.striker?.name) || lastBall?.batsman || null
+        : null;
 
     const batBody = $('sc-batting-body');
     batBody.textContent = '';
@@ -654,21 +719,54 @@
     return li;
   }
 
+  function updateCommentaryInDom(seq, text) {
+    const ball = state.balls.find((b) => Number(b.seq) === seq);
+    if (ball) ball.commentary = text;
+
+    const node = document.querySelector(`#ball-feed [data-seq="${seq}"] .ball-commentary`);
+    if (node) {
+      node.textContent = text;
+      node.classList.remove('comm-fade');
+      void node.offsetWidth;
+      node.classList.add('comm-fade');
+      state.pendingCommentary.delete(seq);
+      return true;
+    }
+    return false;
+  }
+
   function appendBallIncremental(ball, isLive = true) {
-    if (state.seenSeqs.has(ball.seq)) return;
-    state.seenSeqs.add(ball.seq);
-    if (ball.seq > state.lastSeq) state.lastSeq = ball.seq;
+    const seq = Number(ball?.seq);
+    if (!Number.isInteger(seq)) return;
+    const normalized = { ...ball, seq };
+
+    const feed = $('ball-feed');
+    const existingEl = feed.querySelector(`[data-seq="${seq}"]`);
+    if (state.seenSeqs.has(seq) || existingEl) {
+      state.seenSeqs.add(seq);
+      if (normalized.commentary) {
+        updateCommentaryInDom(seq, normalized.commentary);
+      }
+      return;
+    }
+
+    state.seenSeqs.add(seq);
+    if (seq > state.lastSeq) state.lastSeq = seq;
+
+    if (!normalized.commentary && state.pendingCommentary.has(seq)) {
+      normalized.commentary = state.pendingCommentary.get(seq);
+      state.pendingCommentary.delete(seq);
+    }
 
     const prevBall = state.balls.length > 0 ? state.balls[state.balls.length - 1] : null;
-    state.balls.push(ball);
+    state.balls.push(normalized);
     if (state.balls.length > MAX_DOM_BALLS) state.balls.shift();
 
     $('balls-empty').classList.add('hidden');
-    const feed = $('ball-feed');
     const prevLatest = feed.querySelector('.latest-tag:not(.hidden)');
     if (prevLatest) prevLatest.classList.add('hidden');
 
-    const node = createBallNode(ball, isLive);
+    const node = createBallNode(normalized, isLive);
     node.querySelector('.latest-tag')?.classList.remove('hidden');
     feed.prepend(node);
 
@@ -679,15 +777,15 @@
     renderOverChips(isLive);
 
     if (isLive) {
-      showEventBanner(ball);
+      showEventBanner(normalized);
       $('latest-ball-live').textContent =
-        `Over ${ball.over}.${ball.ball}, ${ball.bowler} to ${ball.batsman}, ${ball.runs + ball.extras} runs${ball.isWicket ? ', wicket' : ''}.`;
+        `Over ${normalized.over}.${normalized.ball}, ${normalized.bowler} to ${normalized.batsman}, ${normalized.runs + normalized.extras} runs${normalized.isWicket ? ', wicket' : ''}.`;
     }
 
     if (
       state.token &&
       prevBall &&
-      (ball.cycle !== prevBall.cycle || ball.innings !== prevBall.innings || ball.over !== prevBall.over)
+      (normalized.cycle !== prevBall.cycle || normalized.innings !== prevBall.innings || normalized.over !== prevBall.over)
     ) {
       loadPredictionState();
     }
@@ -714,6 +812,16 @@
           cycle: match.currentCycle ?? match.score.cycle ?? 1,
           innings: match.currentInnings ?? match.score.innings ?? 1,
           over: match.currentOver ?? match.score.over ?? 0,
+          title: match.title,
+          venue: match.venue,
+          format: match.format,
+          toss: match.toss,
+          battingTeam: match.battingTeam,
+          bowlingTeam: match.bowlingTeam,
+          striker: match.striker,
+          nonStriker: match.nonStriker,
+          bowler: match.bowler,
+          partnership: match.partnership,
         });
       }
 
@@ -759,6 +867,8 @@
   }
 
   function connectWebSocket() {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
     if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -785,12 +895,16 @@
         applyServerScore(msg);
         scheduleScorecardRefresh();
       } else if (msg.type === 'commentary') {
-        const node = document.querySelector(`#ball-feed [data-seq="${msg.seq}"] .ball-commentary`);
-        if (node) {
-          node.textContent = msg.text;
-          node.classList.remove('comm-fade');
-          void node.offsetWidth;
-          node.classList.add('comm-fade');
+        const seq = Number(msg.seq);
+        if (Number.isInteger(seq) && typeof msg.text === 'string') {
+          const updated = updateCommentaryInDom(seq, msg.text);
+          if (!updated) {
+            state.pendingCommentary.set(seq, msg.text);
+            if (state.pendingCommentary.size > 50) {
+              const firstKey = state.pendingCommentary.keys().next().value;
+              state.pendingCommentary.delete(firstKey);
+            }
+          }
         }
       } else if (msg.type === 'leaderboard') {
         renderLeaderboard(msg.leaderboard || []);
@@ -806,7 +920,8 @@
       setStatus('Reconnecting...', 'status-reconnecting', true);
       const delay = BACKOFF_MS[Math.min(state.reconnectAttempt, BACKOFF_MS.length - 1)];
       state.reconnectAttempt += 1;
-      setTimeout(connectWebSocket, delay);
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = setTimeout(connectWebSocket, delay);
     });
   }
 

@@ -1,15 +1,14 @@
+import { getInningsTeams, MATCH_CONFIG } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
+import { deriveInningsState, selectNextBowler } from './inningsEngine.js';
 import { scoreCompletedOver } from './predictions.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 import { generateAndSaveInningsSummary } from './summary.js';
 
-const BATTERS = ['Rohit', 'Virat', 'Surya', 'Gill', 'Hardik', 'Pant'];
-const BOWLERS = ['Starc', 'Cummins', 'Hazlewood', 'Zampa', 'Marsh'];
-
-// Realistic delivery distribution:
-// ~4% extras (wides / no-balls); among legal balls: ~35% dot, 30% 1, 10% 2, 3% 3, 12% 4, 4% 6, 3% wicket
+// Realistic delivery distribution (~170 runs / ~4 wickets per 20-over T20 innings):
+// ~4% extras (wides / no-balls); among legal balls: ~36% dot, 31% 1, 10% 2, 3% 3, 12.5% 4, 4.3% 6, 3.2% wicket
 function pickRealisticOutcome() {
   const r = Math.random();
   if (r < 0.02) return { runs: 0, extras: 1, isLegal: false, isWicket: false }; // wide
@@ -29,18 +28,34 @@ let simulatorTimer = null;
 let isTickRunning = false;
 
 /**
- * Ensure the always-live "demo" match exists in the database.
+ * Ensure the always-live match row with id "demo" exists and keep its fictional
+ * title, teams, venue, and format updated on startup (never resets seq/cycle/innings).
  */
 export async function ensureDemoMatch() {
   await getPool().query(
-    `INSERT INTO matches (id, title, status, current_innings, current_over)
-     VALUES ('demo', 'India vs Australia (Live Demo)', 'live', 1, 0)
-     ON CONFLICT (id) DO NOTHING`
+    `INSERT INTO matches (
+       id, title, status, venue, team_a, team_b, format, current_innings, current_over
+     )
+     VALUES ($1, $2, 'live', $3, $4, $5, $6, 1, 0)
+     ON CONFLICT (id) DO UPDATE SET
+       title = EXCLUDED.title,
+       venue = EXCLUDED.venue,
+       team_a = EXCLUDED.team_a,
+       team_b = EXCLUDED.team_b,
+       format = EXCLUDED.format`,
+    [
+      MATCH_CONFIG.id,
+      MATCH_CONFIG.title,
+      MATCH_CONFIG.venue,
+      MATCH_CONFIG.teamA.name,
+      MATCH_CONFIG.teamB.name,
+      MATCH_CONFIG.format,
+    ]
   );
 }
 
 /**
- * Map a database ball row to the public API/WS ball shape.
+ * Map a database ball row to the public API/WS ball shape (additive fields only).
  */
 export function formatBall(row) {
   return {
@@ -51,12 +66,15 @@ export function formatBall(row) {
     over: row.over,
     ball: row.ball_in_over,
     batsman: row.batsman,
+    nonStriker: row.non_striker ?? null,
     bowler: row.bowler,
+    battingTeam: row.batting_team ?? null,
     runs: row.runs,
     extras: row.extras,
     isLegal: row.is_legal,
     isWicket: row.is_wicket,
     dismissedBatsman: row.dismissed_batsman ?? null,
+    dismissalText: row.dismissal_text ?? null,
     commentary: row.commentary,
     createdAt: row.created_at,
   };
@@ -65,18 +83,22 @@ export function formatBall(row) {
 /**
  * Generate and save the next ball for a match inside a transaction.
  * Locks the match row with FOR UPDATE so concurrent writers cannot collide on seq.
+ * Rebuilds batters and bowler from DB balls via deriveInningsState() (restart-safe).
  */
 export async function generateNextBall(matchId) {
   const client = await getPool().connect();
   let savedRow;
   let scoreAfter;
+  let stateAfter;
+  let matchMeta;
   let overFinished = false;
 
   try {
     await client.query('BEGIN');
 
     const matchRes = await client.query(
-      `SELECT id, current_cycle, current_innings, current_over, last_seq
+      `SELECT id, title, venue, team_a, team_b, format,
+              current_cycle, current_innings, current_over, last_seq
        FROM matches
        WHERE id = $1
        FOR UPDATE`,
@@ -89,6 +111,12 @@ export async function generateNextBall(matchId) {
     }
 
     const match = matchRes.rows[0];
+    matchMeta = {
+      title: match.title || MATCH_CONFIG.title,
+      venue: match.venue || MATCH_CONFIG.venue,
+      format: match.format || MATCH_CONFIG.format,
+    };
+
     const seqRes = await client.query(
       `SELECT GREATEST($2::int, COALESCE(MAX(seq), 0)::int) + 1 AS next_seq
        FROM balls
@@ -110,7 +138,8 @@ export async function generateNextBall(matchId) {
     let cycle = latestRes.rowCount > 0 ? (latestRes.rows[0].cycle ?? 1) : (match.current_cycle ?? 1);
 
     const ballsRes = await client.query(
-      `SELECT seq, cycle, innings, over, ball_in_over, runs, extras, is_legal, is_wicket
+      `SELECT seq, cycle, innings, over, ball_in_over, batsman, non_striker, bowler,
+              batting_team, runs, extras, is_legal, is_wicket, dismissed_batsman, dismissal_text
        FROM balls
        WHERE match_id = $1 AND cycle = $2
        ORDER BY seq ASC`,
@@ -123,7 +152,7 @@ export async function generateNextBall(matchId) {
       currentScore.wickets >= 10 || currentScore.legalBalls >= MAX_LEGAL_BALLS;
 
     let innings = currentScore.innings;
-    let legalBallsInInnings = currentScore.legalBalls;
+    let inningsBalls = existingBalls.filter((b) => b.innings === innings);
 
     if (inningsEnded) {
       if (innings === 1) {
@@ -132,8 +161,12 @@ export async function generateNextBall(matchId) {
         innings = 1;
         cycle += 1;
       }
-      legalBallsInInnings = 0;
+      inningsBalls = [];
     }
+
+    const teams = getInningsTeams(innings);
+    const engineState = deriveInningsState(inningsBalls, teams);
+    const legalBallsInInnings = engineState.legalBalls;
 
     const outcome = pickRealisticOutcome();
     const nextLegalCount = outcome.isLegal
@@ -149,17 +182,26 @@ export async function generateNextBall(matchId) {
 
     overFinished = outcome.isLegal && nextLegalCount % 6 === 0;
 
-    const batsman = BATTERS[nextSeq % BATTERS.length];
-    const bowler = BOWLERS[over % BOWLERS.length];
+    // Pick striker/non-striker from derived state, safely resetting if old pre-migration names exist
+    let striker = engineState.striker?.name;
+    let nonStriker = engineState.nonStriker?.name;
+    if (!engineState.usedConfigRoster || !striker || !nonStriker) {
+      const available = teams.batters.filter((n) => !engineState.dismissedSet.has(n));
+      striker = available[0] || teams.batters[0];
+      nonStriker = available[1] || teams.batters[1];
+    }
 
-    const dismissedBatsman = outcome.isWicket ? batsman : null;
+    const bowler = selectNextBowler(engineState, over);
+    const dismissedBatsman = outcome.isWicket ? striker : null;
+    const dismissalText = outcome.isWicket ? `b ${bowler}` : null;
 
     const insertRes = await client.query(
       `INSERT INTO balls (
          match_id, seq, cycle, innings, over, ball_in_over,
-         batsman, bowler, runs, extras, is_legal, is_wicket, dismissed_batsman, commentary
+         batsman, non_striker, bowler, batting_team,
+         runs, extras, is_legal, is_wicket, dismissed_batsman, dismissal_text, commentary
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULL)
        RETURNING *`,
       [
         matchId,
@@ -168,21 +210,23 @@ export async function generateNextBall(matchId) {
         innings,
         over,
         ballInOver,
-        batsman,
+        striker,
+        nonStriker,
         bowler,
+        teams.battingTeam,
         outcome.runs,
         outcome.extras,
         outcome.isLegal,
         outcome.isWicket,
         dismissedBatsman,
+        dismissalText,
       ]
     );
 
     savedRow = insertRes.rows[0];
-    scoreAfter = computeScoreboard([
-      ...existingBalls.filter((b) => b.innings === innings),
-      savedRow,
-    ]);
+    const updatedInningsBalls = [...inningsBalls, savedRow];
+    scoreAfter = computeScoreboard(updatedInningsBalls);
+    stateAfter = deriveInningsState(updatedInningsBalls, teams);
 
     await client.query(
       `UPDATE matches
@@ -211,6 +255,15 @@ export async function generateNextBall(matchId) {
     overs: scoreAfter.overs,
     runRate: scoreAfter.runRate,
     legalBalls: scoreAfter.legalBalls,
+    title: matchMeta.title,
+    venue: matchMeta.venue,
+    format: matchMeta.format,
+    battingTeam: stateAfter.battingTeam,
+    bowlingTeam: stateAfter.bowlingTeam,
+    striker: stateAfter.striker,
+    nonStriker: stateAfter.nonStriker,
+    bowler: stateAfter.bowler,
+    partnership: stateAfter.partnership,
   });
 
   generateAndSaveCommentary(ball, scoreAfter).catch((err) =>
@@ -233,7 +286,7 @@ export async function generateNextBall(matchId) {
 }
 
 /**
- * Start the single always-live simulator loop for the "demo" match.
+ * Start the single always-live simulator loop for the match with id "demo".
  * Safe to call multiple times; only one interval runs per server.
  */
 export function startSimulator(intervalMs = 2500) {

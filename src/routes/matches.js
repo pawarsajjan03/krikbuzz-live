@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getInningsTeams } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
@@ -36,11 +37,20 @@ router.get('/', async (_req, res) => {
         const state = await getCurrentState(row.id);
         return {
           id: state.match.id,
-          title: state.match.title,
+          title: state.title,
+          venue: state.venue,
+          format: state.format,
+          toss: state.toss,
           status: state.match.status,
           currentCycle: state.cycle,
           currentInnings: state.innings,
           currentOver: state.over,
+          battingTeam: state.battingTeam,
+          bowlingTeam: state.bowlingTeam,
+          striker: state.striker,
+          nonStriker: state.nonStriker,
+          bowler: state.bowler,
+          partnership: state.partnership,
           score: state.score,
         };
       })
@@ -149,14 +159,22 @@ router.get('/:id/scorecard', async (req, res) => {
     }
 
     const ballsRes = await getPool().query(
-      `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket, dismissed_batsman
+      `SELECT seq, cycle, innings, over, ball_in_over, batsman, non_striker, bowler,
+              batting_team, runs, extras, is_legal, is_wicket, dismissed_batsman, dismissal_text
        FROM balls
        WHERE match_id = $1 AND cycle = $2 AND innings = $3
        ORDER BY seq ASC`,
       [matchId, cycle, innings]
     );
 
-    const payload = computeScorecard(ballsRes.rows, { matchId, cycle, innings });
+    const teams = getInningsTeams(innings);
+    const payload = computeScorecard(ballsRes.rows, {
+      matchId,
+      cycle,
+      innings,
+      battingTeam: ballsRes.rows[0]?.batting_team || teams.battingTeam,
+      bowlingTeam: teams.bowlingTeam,
+    });
     scorecardCache.set(cacheKey, payload);
     return res.status(200).json(payload);
   } catch {

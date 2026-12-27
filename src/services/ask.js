@@ -1,4 +1,6 @@
+import { getInningsTeams } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
+import { deriveInningsState } from './inningsEngine.js';
 import { callLlmJson } from './llm.js';
 import { getCurrentState } from './matchState.js';
 import { computeScoreboard } from './scoreboard.js';
@@ -31,10 +33,19 @@ export async function buildMatchFacts(matchId, question = '') {
 
   let balls = state.balls;
   let score = state.score;
+  let engineMeta = {
+    battingTeam: state.battingTeam,
+    bowlingTeam: state.bowlingTeam,
+    striker: state.striker,
+    nonStriker: state.nonStriker,
+    bowler: state.bowler,
+    partnership: state.partnership,
+  };
 
   if (explicit && innings !== state.innings) {
     const ballsRes = await getPool().query(
-      `SELECT seq, cycle, innings, over, ball_in_over, batsman, bowler, runs, extras, is_legal, is_wicket
+      `SELECT seq, cycle, innings, over, ball_in_over, batsman, non_striker, bowler,
+              batting_team, runs, extras, is_legal, is_wicket, dismissed_batsman, dismissal_text
        FROM balls
        WHERE match_id = $1 AND cycle = $2 AND innings = $3
        ORDER BY seq ASC`,
@@ -42,6 +53,15 @@ export async function buildMatchFacts(matchId, question = '') {
     );
     balls = ballsRes.rows;
     score = computeScoreboard(balls);
+    const derived = deriveInningsState(balls, getInningsTeams(innings));
+    engineMeta = {
+      battingTeam: balls[balls.length - 1]?.batting_team || derived.battingTeam,
+      bowlingTeam: derived.bowlingTeam,
+      striker: derived.striker,
+      nonStriker: derived.nonStriker,
+      bowler: derived.bowler,
+      partnership: derived.partnership,
+    };
   }
 
   const scopeLabel = explicit
@@ -115,7 +135,19 @@ export async function buildMatchFacts(matchId, question = '') {
 
   return {
     scopeLabel,
-    match: { id: match.id, title: match.title, status: match.status },
+    match: {
+      id: match.id,
+      title: state.title,
+      venue: state.venue,
+      format: state.format,
+      status: match.status,
+    },
+    battingTeam: engineMeta.battingTeam,
+    bowlingTeam: engineMeta.bowlingTeam,
+    striker: engineMeta.striker,
+    nonStriker: engineMeta.nonStriker,
+    bowler: engineMeta.bowler,
+    partnership: engineMeta.partnership,
     score: {
       innings,
       cycle,
@@ -169,6 +201,16 @@ export function answerFromRules(question, facts) {
       return `${scopeLabel}, no deliveries have been bowled yet.`;
     }
     return `${scopeLabel}, on the last ball (${lastBall.over}.${lastBall.ball}), ${lastBall.bowler} bowled to ${lastBall.batsman} for ${lastBall.runs} runs and ${lastBall.extras} extras${lastBall.isWicket ? ' (WICKET)' : ''}.`;
+  }
+
+  if (/\b(who\s*is\s*batting|at\s*the\s*crease|current\s*batters?|on\s*strike)\b/.test(q)) {
+    if (!facts.striker && !facts.nonStriker) {
+      return `${scopeLabel}, no batters are at the crease yet.`;
+    }
+    const parts = [];
+    if (facts.striker) parts.push(`${facts.striker.name}* (${facts.striker.runs} off ${facts.striker.balls})`);
+    if (facts.nonStriker) parts.push(`${facts.nonStriker.name} (${facts.nonStriker.runs} off ${facts.nonStriker.balls})`);
+    return `${scopeLabel}, at the crease: ${parts.join(' and ')}. Partnership: ${facts.partnership?.runs ?? 0} (${facts.partnership?.balls ?? 0}).`;
   }
 
   if (/\b(who\s*is\s*bowling|current\s*bowler|bowling\s*now)\b/.test(q)) {

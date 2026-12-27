@@ -63,16 +63,16 @@ Schema lives in [src/db/schema.sql](./src/db/schema.sql) and runs idempotently o
 
 - **`users`**: `id` (UUID PK), `email` (`UNIQUE NOT NULL`), `password_hash`, `name`, `role` (`'fan'` | `'admin'`), `created_at`.
   - *Why unique email:* prevents duplicate accounts and maps cleanly to `409 Conflict` on signup.
-- **`matches`**: `id` (TEXT PK, e.g. `'demo'`), `title`, `status`, `current_cycle`, `current_innings`, `current_over`, `last_seq`, `created_at`.
+- **`matches`**: `id` (TEXT PK, e.g. `'demo'`), `title`, `status`, `venue`, `team_a`, `team_b`, `format`, `current_cycle`, `current_innings`, `current_over`, `last_seq`, `created_at`.
   - *Why `last_seq`:* stores the highest ever assigned sequence number per match so `seq` keeps rising even after the cleanup job deletes old balls.
-- **`balls`**: `id` (BIGSERIAL PK), `match_id` (FK -> `matches`), `seq`, `cycle`, `innings`, `over`, `ball_in_over`, `batsman`, `bowler`, `runs`, `extras`, `is_legal`, `is_wicket`, `commentary`, `created_at`.
+- **`balls`**: `id` (BIGSERIAL PK), `match_id` (FK -> `matches`), `seq`, `cycle`, `innings`, `over`, `ball_in_over`, `batsman`, `non_striker`, `bowler`, `batting_team`, `runs`, `extras`, `is_legal`, `is_wicket`, `dismissed_batsman`, `dismissal_text`, `commentary`, `created_at`.
   - **`UNIQUE (match_id, seq)`**: guarantees strictly ordered, duplicate-free ball history and deterministic `seq > since` replay.
 - **`predictions`**: `id` (UUID PK), `user_id` (FK -> `users`), `match_id` (FK -> `matches`), `cycle`, `innings`, `over`, `bucket` (`'0-5'` | `'6-10'` | `'11+'`), `points_awarded` (nullable INT), `created_at`.
   - **`UNIQUE (user_id, match_id, cycle, innings, over)`**: enforces one prediction per fan per over across infinite demo loops (`cycle` increments after innings 2 finishes, while `seq` keeps climbing).
 - **`chat_messages`**: `id` (UUID PK), `match_id` (FK -> `matches`), `user_id` (FK -> `users`), `text`, `created_at`, indexed on `(match_id, created_at DESC)`.
 - **`innings_summaries`**: `id` (UUID PK), `match_id` (FK -> `matches`), `cycle`, `innings`, `text` (JSON string of 3 highlight lines), `created_at`, **`UNIQUE (match_id, cycle, innings)`** so each completed innings gets exactly one summary.
 
-**Single source of truth (`src/services/matchState.js` & `src/services/scoreboard.js`):** `getCurrentState(matchId)` derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). `GET /api/matches`, `GET /api/matches/:id/scorecard` (`computeScorecard()` reuses `computeScoreboard()`), predictions, and `/ask` all share this logic.
+**Single source of truth (`src/services/matchState.js`, `src/services/inningsEngine.js`, & `src/services/scoreboard.js`):** `getCurrentState(matchId)` derives `cycle`, `innings`, `over`, and the scoreboard from the **newest ball** in `balls` (falling back to `matches` only when no balls exist). The pure restart-safe function `deriveInningsState(balls, teams)` rebuilds striker, non-striker, bowler, partnership, dismissed batters, and bowler over counts strictly from the ordered balls of the innings — zero match state lives only in memory. Fictional teams, 11-player rosters, bowlers, venue, format, and toss live in `src/config/matchConfig.js`. `GET /api/matches`, `GET /api/matches/:id/scorecard` (`computeScorecard()` reuses `computeScoreboard()`), predictions, and `/ask` all share this logic.
 
 ---
 
