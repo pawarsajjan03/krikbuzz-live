@@ -1,4 +1,4 @@
-import { getInningsTeams, MATCH_CONFIG } from '../config/matchConfig.js';
+import { getInningsTeams, MATCH_CONFIG, TEAM_COLORS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { computeLastMatchResult, deriveInningsState } from './inningsEngine.js';
 import { computeScoreboard } from './scoreboard.js';
@@ -68,6 +68,7 @@ export async function getCurrentState(matchId, client = getPool()) {
       venue,
       format,
       toss,
+      teamColors: TEAM_COLORS,
       battingTeam: emptyEngine.battingTeam,
       bowlingTeam: emptyEngine.bowlingTeam,
       striker: emptyEngine.striker,
@@ -134,6 +135,7 @@ export async function getCurrentState(matchId, client = getPool()) {
     venue,
     format,
     toss,
+    teamColors: TEAM_COLORS,
     battingTeam: balls[balls.length - 1]?.batting_team || engine.battingTeam,
     bowlingTeam: engine.bowlingTeam,
     striker: engine.striker,

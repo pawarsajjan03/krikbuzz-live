@@ -7,6 +7,7 @@ export const MATCH_CONFIG = {
   teamA: {
     name: 'Bhopal Blazers',
     shortName: 'BBL',
+    colors: { light: '#C2410C', dark: '#FB923C' },
     players: [
       'Aarav Deshmukh',
       'Rohan Kulkarni',
@@ -32,6 +33,7 @@ export const MATCH_CONFIG = {
   teamB: {
     name: 'Jaipur Thunder',
     shortName: 'JTH',
+    colors: { light: '#3730A3', dark: '#818CF8' },
     players: [
       'Arjun Malhotra',
       'Dhruv Bansal',
@@ -82,3 +84,8 @@ export function getInningsTeams(innings = 1) {
     fielders: bowling.players,
   };
 }
+
+export const TEAM_COLORS = {
+  teamA: MATCH_CONFIG.teamA.colors,
+  teamB: MATCH_CONFIG.teamB.colors,
+};

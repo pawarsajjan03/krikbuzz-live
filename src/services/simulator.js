@@ -1,4 +1,4 @@
-import { getInningsTeams, MATCH_CONFIG } from '../config/matchConfig.js';
+import { getInningsTeams, MATCH_CONFIG, TEAM_COLORS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { generateAndSaveCommentary } from './commentary.js';
@@ -334,6 +334,7 @@ export async function generateNextBall(matchId) {
     ballsRemaining: stateAfter.ballsRemaining,
     chaseStatus: stateAfter.chaseStatus,
     lastResult,
+    teamColors: TEAM_COLORS,
   });
 
   generateAndSaveCommentary(ball, scoreAfter).catch((err) =>

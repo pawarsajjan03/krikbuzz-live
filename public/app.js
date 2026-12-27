@@ -58,6 +58,10 @@
     wicketAlerts: false,
     pendingWicketBall: null,
     swRegistration: null,
+    announcedMilestones: new Set(),
+    lastBowlerSeen: null,
+    lastRunsWktsKey: '',
+    powerplayText: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -325,10 +329,19 @@
 
     if (s.title) $('match-title').textContent = s.title;
     if (s.venue) $('match-venue').textContent = s.venue;
-    if (s.format) $('match-format').textContent = s.format;
+    if (s.format) $('match-format').textContent = `${s.format} · Simulated feed`;
     if (s.toss) {
       $('toss-line').textContent = s.toss;
       $('toss-line').classList.remove('hidden');
+    }
+
+    const bandEl = $('match-band');
+    if (bandEl) bandEl.dataset.battingTeam = String(s.innings || 1);
+    $('innings-badge').textContent = `Inn ${s.innings}`;
+    const ppEl = $('band-pp-chip');
+    if (state.powerplayText) {
+      ppEl.textContent = state.powerplayText;
+      ppEl.classList.remove('hidden');
     }
 
     const lastResEl = $('last-result');
@@ -342,7 +355,15 @@
     const battingName = s.battingTeam || TEAM_NAMES[s.innings] || 'Batting';
     const otherName = s.bowlingTeam || (s.innings === 1 ? TEAM_NAMES[2] : TEAM_NAMES[1]);
     $('batting-team-name').textContent = battingName;
-    $('score-runs-wkts').textContent = `${s.runs}/${s.wickets}`;
+    const scoreEl = $('score-runs-wkts');
+    const scoreKey = `${s.runs}/${s.wickets}`;
+    if (state.lastRunsWktsKey && state.lastRunsWktsKey !== scoreKey) {
+      scoreEl.classList.remove('score-tick');
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add('score-tick');
+    }
+    state.lastRunsWktsKey = scoreKey;
+    scoreEl.textContent = scoreKey;
     $('score-overs').textContent = s.overs;
     $('score-rr').textContent = Number(s.runRate || 0).toFixed(2);
 
@@ -402,19 +423,75 @@
     renderOverChips();
   }
 
-  function showEventBanner(ball) {
-    let text = '';
-    let cls = '';
-    if (ball.isWicket) { text = 'WICKET!'; cls = 'banner-wicket'; }
-    else if (ball.isLegal && ball.runs === 6) { text = 'SIX!'; cls = 'banner-six'; }
-    else if (ball.isLegal && ball.runs === 4) { text = 'FOUR!'; cls = 'banner-four'; }
-    if (!text) return;
-
+  function showMomentBanner(text, cls = 'banner-info') {
     const banner = $('event-banner');
     banner.textContent = text;
     banner.className = `event-banner ${cls}`;
     clearTimeout(state.bannerTimer);
-    state.bannerTimer = setTimeout(() => banner.classList.add('hidden'), 2800);
+    state.bannerTimer = setTimeout(() => banner.classList.add('hidden'), 4000);
+  }
+
+  function showEventBanner(ball) {
+    if (ball.isWicket) {
+      const outName = ball.dismissedBatsman || ball.batsman || 'Batter';
+      const how = ball.dismissalText || `b ${ball.bowler}`;
+      const batStats =
+        state.score?.striker?.name === outName
+          ? state.score.striker
+          : state.score?.nonStriker?.name === outName
+            ? state.score.nonStriker
+            : null;
+      const fig = batStats ? `, ${batStats.runs} (${batStats.balls})` : '';
+      showMomentBanner(`WICKET - ${outName} ${how}${fig}`, 'banner-wicket');
+      return;
+    }
+    if (ball.isLegal && ball.runs === 6) {
+      showMomentBanner('SIX!', 'banner-six');
+    } else if (ball.isLegal && ball.runs === 4) {
+      showMomentBanner('FOUR!', 'banner-four');
+    }
+  }
+
+  function checkMomentsFromScore(nextScore, prev) {
+    if (!nextScore) return;
+    const cycle = nextScore.cycle ?? 1;
+    const inn = nextScore.innings ?? 1;
+
+    for (const bat of [nextScore.striker, nextScore.nonStriker]) {
+      if (!bat || !bat.name) continue;
+      if (bat.runs >= 100) {
+        const key = `${cycle}:${inn}:${bat.name}:100`;
+        if (!state.announcedMilestones.has(key)) {
+          state.announcedMilestones.add(key);
+          const msg = `HUNDRED - ${bat.name} ${bat.runs} (${bat.balls})`;
+          showMomentBanner(msg, 'banner-milestone');
+          $('latest-ball-live').textContent = msg;
+        }
+      } else if (bat.runs >= 50) {
+        const key = `${cycle}:${inn}:${bat.name}:50`;
+        if (!state.announcedMilestones.has(key)) {
+          state.announcedMilestones.add(key);
+          const msg = `FIFTY - ${bat.name} ${bat.runs} (${bat.balls})`;
+          showMomentBanner(msg, 'banner-milestone');
+          $('latest-ball-live').textContent = msg;
+        }
+      }
+    }
+
+    const bowlerName = nextScore.bowler?.name || null;
+    if (
+      bowlerName &&
+      state.lastBowlerSeen &&
+      state.lastBowlerSeen !== bowlerName &&
+      prev &&
+      prev.innings === inn &&
+      prev.cycle === cycle
+    ) {
+      const msg = `New bowler - ${bowlerName}`;
+      showMomentBanner(msg, 'banner-info');
+      $('latest-ball-live').textContent = msg;
+    }
+    if (bowlerName) state.lastBowlerSeen = bowlerName;
   }
 
   function applyServerScore(nextScore) {
@@ -479,6 +556,7 @@
     };
 
     renderScoreboard();
+    checkMomentsFromScore(state.score, prev);
     if (state.token && changedPeriod) loadPredictionState();
   }
 
@@ -1016,7 +1094,7 @@
     for (const frac of [0, 0.5, 1]) {
       const y = padT + plotH * (1 - frac);
       svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: 600 - padR, y2: y, stroke: 'var(--border)', 'stroke-width': 1 }));
-      svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 11 }, Math.round(maxRuns * frac)));
+      svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 }, Math.round(maxRuns * frac)));
     }
 
     overs.forEach((ov, idx) => {
@@ -1033,7 +1111,7 @@
       if (ov.wickets > 0) {
         svg.appendChild(svgEl('circle', { cx: x + barW / 2, cy: Math.max(10, y - 7), r: 4, fill: 'var(--wicket)' }));
       }
-      svg.appendChild(svgEl('text', { x: x + barW / 2, y: 220 - 10, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 10 }, ov.over));
+      svg.appendChild(svgEl('text', { x: x + barW / 2, y: 220 - 8, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 12 }, ov.over));
 
       const tr = el('tr');
       tr.append(
@@ -1083,11 +1161,11 @@
     for (const frac of [0, 0.5, 1]) {
       const y = padT + plotH * (1 - frac);
       svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: 600 - padR, y2: y, stroke: 'var(--border)', 'stroke-width': 1 }));
-      svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 11 }, Math.round(maxRuns * frac)));
+      svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 }, Math.round(maxRuns * frac)));
     }
     for (const ov of [0, 5, 10, 15, 20]) {
       const x = xOf(ov * 6);
-      svg.appendChild(svgEl('text', { x, y: 230 - 10, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 10 }, `${ov} ov`));
+      svg.appendChild(svgEl('text', { x, y: 230 - 8, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 12 }, `${ov} ov`));
     }
 
     if (data.innings === 2 && data.target) {
@@ -1261,9 +1339,11 @@
     }
 
     const best = parts.reduce((b, p) => (p.runs > (b?.runs ?? -1) ? p : b), null);
-    $('an-part-cap').textContent = best
+    const pCap = best
       ? `Highest stand: ${(best.batters || []).join(' & ')} (${best.runs} off ${best.balls}). Extras count once in the active stand.`
       : 'No partnerships yet.';
+    $('an-part-cap').textContent = pCap;
+    list.setAttribute('aria-label', pCap);
   }
 
   function renderAnalysis(data) {
@@ -1274,8 +1354,14 @@
 
     const pp = data.powerplay;
     if (pp) {
-      $('an-powerplay-chip').textContent = `Powerplay ${pp.runs}/${pp.wickets}${pp.complete ? '' : ' (live)'}`;
+      const ppLabel = `Powerplay ${pp.runs}/${pp.wickets}${pp.complete ? '' : ' (live)'}`;
+      $('an-powerplay-chip').textContent = ppLabel;
       $('an-powerplay-chip').classList.remove('hidden');
+      if (!state.score || (data.innings === state.score.innings && data.cycle === state.score.cycle)) {
+        state.powerplayText = ppLabel;
+        $('band-pp-chip').textContent = ppLabel;
+        $('band-pp-chip').classList.remove('hidden');
+      }
     }
 
     if (!data.overs || data.overs.length === 0) {
@@ -1525,9 +1611,53 @@
     }
   }
 
+  // Instant first paint from localStorage snapshot with "Updating..." label
+  function paintCachedSnapshotFirst() {
+    const snap = loadSnapshot();
+    if (!snap.matchesData && !snap.ballsData) return;
+    const match = (snap.matchesData?.matches || []).find((m) => m.id === MATCH_ID);
+    if (match && match.score) applyServerScore(mapMatchToScore(match));
+    if (snap.ballsData?.balls?.length) {
+      for (const ball of snap.ballsData.balls) appendBallIncremental(ball, false);
+    }
+    $('match-loading').classList.add('hidden');
+    $('feed-loading').classList.add('hidden');
+    $('scoreboard-box').classList.remove('hidden');
+    $('updating-pill').classList.remove('hidden');
+  }
+
+  async function shareMatchScore() {
+    const s = state.score;
+    const battingName = s?.battingTeam || 'Krikbuzz Live';
+    const baseText = s
+      ? `${battingName} ${s.runs}/${s.wickets} (${s.overs})${s.chaseStatus ? ` - ${s.chaseStatus}` : ''}, Krikbuzz Live`
+      : 'Krikbuzz Live - live cricket scores';
+    const url = window.location.href;
+    const shareText = `${baseText} ${url}`;
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Krikbuzz Live', text: baseText, url });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareText);
+      showToast('Score copied to clipboard.');
+    } catch {
+      showToast('Could not copy score right now.', true);
+    }
+  }
+
   async function loadInitialMatch() {
-    $('match-loading').classList.remove('hidden');
-    $('feed-loading').classList.remove('hidden');
+    const hadCached = !$('scoreboard-box').classList.contains('hidden');
+    if (!hadCached) {
+      $('match-loading').classList.remove('hidden');
+      $('feed-loading').classList.remove('hidden');
+    }
     $('match-error').classList.add('hidden');
     $('feed-error').classList.add('hidden');
 
@@ -1543,6 +1673,7 @@
       const match = (matchesData.matches || []).find((m) => m.id === MATCH_ID);
       if (match && match.score) applyServerScore(mapMatchToScore(match));
 
+      $('updating-pill').classList.add('hidden');
       $('match-loading').classList.add('hidden');
       $('feed-loading').classList.add('hidden');
       $('scoreboard-box').classList.remove('hidden');
@@ -2031,6 +2162,7 @@
   }
 
   // Event wiring
+  $('share-btn').addEventListener('click', shareMatchScore);
   $('theme-toggle').addEventListener('click', toggleTheme);
   $('open-auth-btn').addEventListener('click', () => openAuthDialog('login'));
   $('pred-signin-btn').addEventListener('click', () => openAuthDialog('login'));
@@ -2310,8 +2442,10 @@
   registerServiceWorker();
   loadAuth();
   updateAuthUI();
+  paintCachedSnapshotFirst();
   loadInitialMatch();
   loadScorecard({ silent: true });
+  loadAnalysis({ silent: true });
   loadLatestSummary();
   loadLeaderboard();
   loadChat();

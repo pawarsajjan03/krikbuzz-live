@@ -60,6 +60,7 @@ router.get('/', async (_req, res) => {
           ballsRemaining: state.ballsRemaining,
           chaseStatus: state.chaseStatus,
           lastResult: state.lastResult,
+          teamColors: state.teamColors,
           score: state.score,
         };
       })
