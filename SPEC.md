@@ -70,17 +70,17 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
     ```
 - `GET /api/matches/:id/balls?since=<seq>` (optional `&last=<N>`, max `200`)
   - Returns every ball strictly after `seq` in ascending `seq` order. If `last=<N>` is provided, returns only the most recent `N` balls (capped at `200`) in ascending `seq` order.
+  - **Response (`200`)**:
+    ```json
+    { "balls": [ { "seq": 1, "matchId": "demo", "cycle": 1, "innings": 1, "over": 0, "ball": 1, "batsman": "...", "nonStriker": "...", "bowler": "...", "battingTeam": "India", "runs": 0, "extras": 0, "isLegal": true, "isWicket": false, "dismissedBatsman": null, "dismissalText": null, "commentary": "...", "createdAt": "..." } ] }
+    ```
 - `GET /api/matches/:id/scorecard?innings=<n>&cycle=<c>`
   - Defaults to current `cycle` and `innings` from `getCurrentState`. Returns `{ matchId, cycle, innings, complete, total, batting, yetToBat, bowling, extras, fallOfWickets, currentOver }` (`404` unknown match, `400` invalid params).
 - `GET /api/matches/:id/analysis?cycle=<c>&innings=<n>`
   - Defaults to current `cycle` and `innings` from `getCurrentState`; 1 s in-memory cache; `404` unknown match, `400` invalid params. Charts are computed from SQL and code, never by the AI.
-  - Returns `{ matchId, cycle, innings, battingTeam, otherTeam, target, complete, total, overs, worm: { selected, other }, rates, partnerships, powerplay, milestones }`. Extras (wides and no-balls) count once inside the active over and active partnership; legacy balls (`batting_team NULL`) are ignored safely.
+  - Returns `{ matchId, cycle, innings, battingTeam, otherTeam, target, complete, total, overs, worm: { selected, other }, rates, partnerships, powerplay, milestones }`. Extras (wides and no-balls) count once inside the active over and active partnership; legacy balls (`batting_team` null/unconfigured or non-squad players) are ignored safely.
 - `GET /api/matches/:id/summaries?limit=3`
   - Returns the latest innings summaries (`{ "summaries": [ { "cycle": 1, "innings": 1, "highlights": ["...", "...", "..."], "createdAt": "..." } ] }`, `404` for unknown match).
-  - **Response (`200`)**:
-    ```json
-    { "balls": [ { "seq": 1, "innings": 1, "over": 0, "ball": 1, "runs": 0, "isLegal": true, "isWicket": false, "commentary": "..." } ] }
-    ```
 - `POST /api/matches/:id/simulate` (**Admin only**)
   - Triggers/controls ball simulation for match `:id` (returns `403` for non-admin users).
   - **Response (`200`)**:
@@ -135,6 +135,11 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
       "chaseStatus": null
     }
     ```
+  - Other server-emitted WebSocket message types (additive, do not change `"ball"` or its `seq`):
+    - `{"type":"hello","matchId":"demo"}`
+    - `{"type":"commentary","seq":12,"text":"..."}`
+    - `{"type":"leaderboard","matchId":"demo","leaderboard":[...]}`
+    - `{"type":"chat","id":"...","name":"...","text":"...","createdAt":"..."}`
   - When an innings ends, an AI innings summary with 3 grounded highlights is broadcast as:
     ```json
     {
@@ -154,16 +159,21 @@ All authenticated endpoints use `Authorization: Bearer <token>`.
     { "prediction": { "id": "...", "innings": 1, "over": 3, "bucket": "6-10" } }
     ```
 - `GET /api/matches/:id/predictions/next` (Authenticated)
-  - Returns the next unstarted over `{ "innings": 1, "over": 3, "cycle": 1, "locked": false, "prediction": null | { "id": "...", "bucket": "...", "innings": 1, "over": 3, "cycle": 1 } }`.
+  - Returns the next unstarted over `{ "innings": 1, "over": 3, "cycle": 1, "locked": false, "prediction": null | { "id": "...", "bucket": "...", "innings": 1, "over": 3, "cycle": 1 } }`, or `{ "available": false, "reason": "innings_ending" }` during the 20th over.
 - `GET /api/matches/:id/predictions/mine` (Authenticated)
   - Returns `{ "predictions": [ { "id": "...", "cycle": 1, "innings": 1, "over": 2, "bucket": "6-10", "points_awarded": 10, "createdAt": "..." } ] }`.
 - `GET /api/matches/:id/leaderboard`
   - **Response (`200`)**:
     ```json
-    { "leaderboard": [ { "userId": "...", "name": "...", "points": 13 } ] }
+    { "leaderboard": [ { "rank": 1, "name": "...", "points": 13, "predictions": 2 } ] }
     ```
 
 ### Fan Chat & AI Q&A
+- `GET /api/matches/:id/chat?limit=50` (max `100`)
+  - **Response (`200`)**:
+    ```json
+    { "messages": [ { "id": "...", "name": "...", "text": "...", "createdAt": "..." } ] }
+    ```
 - `POST /api/matches/:id/chat` (Authenticated)
   - **Body**: `{ "text": "..." }`
   - Rate limited to **5 messages per 10 seconds** per user.

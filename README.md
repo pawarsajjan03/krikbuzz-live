@@ -13,7 +13,7 @@ Krikbuzz Live is a mobile-first, real-time cricket match centre. An always-live 
 
 - **Runtime & HTTP:** Node.js (`>=22.0.0`, ES modules), Express 4
 - **Realtime:** `ws` WebSocket hub attached to the same HTTP server at `/ws`
-- **Database:** PostgreSQL (Neon) via `pg` with SSL (`sslmode=verify-full`)
+- **Database:** PostgreSQL (Neon) via `pg` with SSL (normalized to `sslmode=verify-full` in URL; `rejectUnauthorized: false` in pool options)
 - **Auth:** `jsonwebtoken` (Bearer JWT) and `bcryptjs`
 - **AI Provider:** Google AI Studio / Gemini REST API (`generateContent`, JSON output) via native `fetch`
 - **Frontend:** Plain HTML, CSS, and vanilla JavaScript in `public/` (no build step, no external CDN, inline SVG icons)
@@ -31,7 +31,7 @@ Krikbuzz Live is a mobile-first, real-time cricket match centre. An always-live 
    ```bash
    cp .env.example .env
    ```
-3. *(Optional)* Seed the throwaway judge accounts or your own admin user:
+3. *(Optional)* Seed the throwaway judge accounts (`scripts/seed-judges.js`) or promote an admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` (`src/scripts/seed-admin.js`):
    ```bash
    npm run seed:judges
    npm run seed:admin
