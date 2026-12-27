@@ -49,6 +49,9 @@
     inn1FetchedForCycle: null,
     lastChatSender: null,
     commentaryFilter: 'all',
+    wicketAlerts: false,
+    pendingWicketBall: null,
+    swRegistration: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -571,7 +574,119 @@
       // Use fallback version
     }
 
-    navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(version)}`).catch(() => {});
+    navigator.serviceWorker
+      .register(`/sw.js?v=${encodeURIComponent(version)}`)
+      .then((reg) => {
+        state.swRegistration = reg;
+      })
+      .catch(() => {});
+  }
+
+  // Client-only wicket alerts (while app is open in background)
+  function loadWicketAlertPref() {
+    try {
+      state.wicketAlerts = localStorage.getItem('krikbuzz_wicket_alerts') === 'true';
+    } catch {
+      state.wicketAlerts = false;
+    }
+    syncWicketAlertUI();
+  }
+
+  function saveWicketAlertPref(enabled) {
+    state.wicketAlerts = Boolean(enabled);
+    try {
+      localStorage.setItem('krikbuzz_wicket_alerts', String(state.wicketAlerts));
+    } catch {
+      // Ignore storage error
+    }
+    syncWicketAlertUI();
+  }
+
+  function syncWicketAlertUI(message = '') {
+    const btn = $('wicket-alerts-toggle');
+    const msgEl = $('wicket-alerts-msg');
+    if (!btn || !msgEl) return;
+    const supported = 'Notification' in window;
+    btn.classList.toggle('hidden', !supported);
+    btn.setAttribute('aria-checked', String(state.wicketAlerts));
+    btn.textContent = `Alert me on wickets: ${state.wicketAlerts ? 'On' : 'Off'}`;
+    if (message) {
+      msgEl.textContent = message;
+      msgEl.classList.remove('hidden');
+    } else {
+      msgEl.classList.add('hidden');
+    }
+  }
+
+  async function toggleWicketAlerts() {
+    if (!('Notification' in window)) {
+      syncWicketAlertUI('Notifications are not supported in this browser.');
+      return;
+    }
+
+    if (state.wicketAlerts) {
+      saveWicketAlertPref(false);
+      syncWicketAlertUI('Wicket alerts turned off.');
+      return;
+    }
+
+    let perm = Notification.permission;
+    if (perm === 'default') {
+      try {
+        perm = await Notification.requestPermission();
+      } catch {
+        perm = 'denied';
+      }
+    }
+
+    if (perm !== 'granted') {
+      saveWicketAlertPref(false);
+      syncWicketAlertUI('Notifications are blocked. You can allow them in browser settings anytime.');
+      return;
+    }
+
+    saveWicketAlertPref(true);
+    syncWicketAlertUI('Alerts active while this tab stays open in the background.');
+  }
+
+  function maybeNotifyWicket(ball, score) {
+    if (!state.wicketAlerts || !ball?.isWicket) return;
+    if (!document.hidden && document.visibilityState !== 'hidden') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    const outName = ball.dismissedBatsman || ball.batsman || 'Batter';
+    const how = ball.dismissalText || `b ${ball.bowler}`;
+    const scoreTxt = score ? `${score.runs}/${score.wickets}` : '';
+    const title = scoreTxt ? `WICKET! ${outName} ${how} - ${scoreTxt}` : `WICKET! ${outName} ${how}`;
+    const options = {
+      body: 'Krikbuzz Live',
+      tag: `wicket-${ball.seq}`,
+      icon: '/icon.svg',
+      silent: true,
+    };
+
+    try {
+      if (typeof navigator.vibrate === 'function') {
+        navigator.vibrate([120, 60, 120]);
+      }
+    } catch {
+      // Ignore vibrate error
+    }
+
+    const showViaSw = (reg) => {
+      if (reg && typeof reg.showNotification === 'function') {
+        reg.showNotification(title, options).catch(() => {});
+        return true;
+      }
+      return false;
+    };
+
+    if (showViaSw(state.swRegistration)) return;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => { showViaSw(reg); })
+        .catch(() => {});
+    }
   }
 
   async function fetchServerScore() {
@@ -1140,12 +1255,19 @@
         const seq = Number(msg.seq);
         const isNew = Number.isInteger(seq) && !state.seenSeqs.has(seq);
         appendBallIncremental(msg, true);
+        if (isNew && msg.isWicket) {
+          state.pendingWicketBall = msg;
+        }
         if (isNew && state.wasDisconnected) {
           state.replayMissedCount += 1;
           scheduleReplayToast();
         }
       } else if (msg.type === 'score') {
         applyServerScore(msg);
+        if (state.pendingWicketBall) {
+          maybeNotifyWicket(state.pendingWicketBall, state.score);
+          state.pendingWicketBall = null;
+        }
         scheduleScorecardRefresh();
       } else if (msg.type === 'commentary') {
         const seq = Number(msg.seq);
@@ -1556,6 +1678,8 @@
     $('avatar-btn').setAttribute('aria-expanded', String(!closed));
   });
 
+  $('wicket-alerts-toggle').addEventListener('click', toggleWicketAlerts);
+
   $('logout-btn').addEventListener('click', () => {
     saveAuth(null, null);
     updateAuthUI();
@@ -1798,6 +1922,7 @@
   switchView(readInitialView());
   setupStickyCompactBand();
   setupVoiceAsk();
+  loadWicketAlertPref();
   registerServiceWorker();
   loadAuth();
   updateAuthUI();
