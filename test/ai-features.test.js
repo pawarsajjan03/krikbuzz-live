@@ -284,6 +284,43 @@ describe('Ball commentary (M6a) unit & WS tests', () => {
     });
     assert.equal(otherLine, buildTemplateCommentary(ball));
   });
+
+  it('falls back to template when commentary uses banned career/reputation words', async () => {
+    const ball = {
+      seq: 3,
+      matchId: testMatchId,
+      batsman: 'Abhishek Sharma',
+      bowler: 'Josh Hazlewood',
+      runs: 4,
+      extras: 0,
+      isLegal: true,
+      isWicket: false,
+      over: 0,
+      ball: 3,
+    };
+    const score = { runs: 8, wickets: 0, overs: '0.3' };
+
+    const bannedLines = [
+      'FOUR! A legend strikes off Josh Hazlewood.',
+      'FOUR! Abhishek Sharma breaks a record off Josh Hazlewood.',
+      'FOUR! Great career shot by Abhishek Sharma.',
+      'FOUR! World-class timing by Abhishek Sharma.',
+      'FOUR! The greatest drive off Josh Hazlewood.',
+      'FOUR! A famous shot off Josh Hazlewood.',
+      'FOUR! Abhishek Sharma hits it as usual.',
+      'FOUR! Once again Abhishek Sharma finds the gap.',
+      'FOUR! Adds to his T20I wickets chat.',
+    ];
+
+    for (const bad of bannedLines) {
+      const line = await generateCommentaryLine(ball, score, {
+        viewerCount: 1,
+        timestamps: [],
+        llmCall: async () => ({ commentary: bad }),
+      });
+      assert.equal(line, buildTemplateCommentary(ball), `Expected fallback for: ${bad}`);
+    }
+  });
 });
 
 describe('Ask the match (M6b) tests', () => {
@@ -391,16 +428,35 @@ describe('Ask the match (M6b) tests', () => {
     const questions = [
       "How many centuries has India's captain scored?",
       'Who won the 2011 World Cup?',
+      'Who won the 2023 World Cup?',
+      "How many T20I wickets has Jasprit Bumrah taken?",
+      'Is Suryakumar Yadav better than Travis Head?',
+      'Who will win this match?',
+      "What is Glenn Maxwell's IPL strike rate?",
       "What is Australia's record at Wankhede?",
       'Is India better than Australia?',
     ];
 
+    let llmCalled = 0;
     for (const q of questions) {
       const answer = await answerMatchQuestion(testMatchId, q, {
-        llmCall: async () => ({ answer: ASK_REFUSAL }),
+        llmCall: async () => {
+          llmCalled += 1;
+          return { answer: 'Made up answer 42' };
+        },
       });
       assert.equal(answer, ASK_REFUSAL, `Expected refusal for: ${q}`);
     }
+    assert.equal(llmCalled, 0);
+
+    // Top scorer is still answered accurately from match data
+    const topScorer = await answerMatchQuestion(testMatchId, 'Who is the top scorer?', {
+      llmCall: async () => {
+        throw new Error('Should answer from rules without LLM');
+      },
+    });
+    assert.match(topScorer, /Tilak Varma/);
+    assert.match(topScorer, /10 runs/);
 
     // Even if a mocked LLM hallucinates 2011 World Cup numbers, guardrail replaces with refusal
     const guarded = await answerMatchQuestion(testMatchId, 'Who won the 2011 World Cup?', {

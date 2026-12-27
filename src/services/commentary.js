@@ -2,6 +2,7 @@ import { ALL_PLAYER_NAMES, ALL_PLAYER_TOKENS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { getMatchViewerCount } from '../ws/hub.js';
+import { containsBannedAiPhrase } from './aiGuardrails.js';
 import { callLlmJson } from './llm.js';
 import { canCommentaryUseBudget, recordLlmError } from './llmBudget.js';
 
@@ -139,6 +140,7 @@ export function isCommentaryValid(text, ball, score) {
 
   const words = trimmed.split(/\s+/);
   if (words.length > 20) return false;
+  if (containsBannedAiPhrase(trimmed)) return false;
 
   const humanOver = Number(ball.over) + 1;
 
@@ -286,7 +288,7 @@ export async function generateCommentaryLine(
   const systemPrompt = [
     'You are a cricket commentator.',
     'Write ONE short, lively line of commentary (max 20 words) using ONLY the JSON ball facts provided.',
-    'Never invent player names, numbers, or events.',
+    'Never invent player names, numbers, career stats, records, comparisons, or events.',
     'Reply with JSON only: {"commentary": "..."}.',
   ].join(' ');
 

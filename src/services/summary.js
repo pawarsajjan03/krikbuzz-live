@@ -1,6 +1,7 @@
 import { ALL_PLAYER_TOKENS } from '../config/matchConfig.js';
 import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
+import { containsBannedAiPhrase } from './aiGuardrails.js';
 import { WORD_NUMBERS } from './commentary.js';
 import { isRunOutBall } from './inningsEngine.js';
 import { callLlmJson } from './llm.js';
@@ -188,6 +189,7 @@ export function areHighlightsValid(highlights, facts) {
     if (typeof raw !== 'string') return false;
     const text = raw.trim();
     if (!text || text.length > 220) return false;
+    if (containsBannedAiPhrase(text)) return false;
 
     const digits = text.match(/\d+(?:\.\d+)?/g) || [];
     for (const n of digits) {
@@ -255,7 +257,7 @@ export async function generateAndSaveInningsSummary(
     'You are a cricket analyst summarizing a completed innings.',
     'Return JSON ONLY: {"highlights": ["...", "...", "..."]}.',
     'Provide EXACTLY 3 short highlights using ONLY the JSON facts provided.',
-    'Never invent numbers, overs, partnerships, or player names.',
+    'Never invent numbers, overs, partnerships, career stats, records, or player names.',
   ].join(' ');
 
   let highlights = buildTemplateHighlights(facts);

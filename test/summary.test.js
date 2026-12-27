@@ -6,6 +6,7 @@ import { WebSocket } from 'ws';
 import { createApp } from '../src/app.js';
 import { closePool, getPool, initSchema } from '../src/db/pool.js';
 import {
+  areHighlightsValid,
   buildTemplateHighlights,
   computeInningsSummaryFacts,
   generateAndSaveInningsSummary,
@@ -163,5 +164,38 @@ describe('AI innings summary (G2)', () => {
     assert.match(buildTemplateHighlights({ ...base, fours: 0, sixes: 0 })[0], /0 fours and 0 sixes/);
     assert.match(buildTemplateHighlights({ ...base, fours: 1, sixes: 1 })[0], /1 four and 1 six\./);
     assert.match(buildTemplateHighlights({ ...base, fours: 19, sixes: 4 })[0], /19 fours and 4 sixes/);
+  });
+
+  it('rejects banned career/reputation words in innings summaries', () => {
+    const facts = {
+      runs: 10,
+      wickets: 1,
+      overs: '1.0',
+      runRate: 10,
+      fours: 1,
+      sixes: 0,
+      topScorer: { name: 'Tilak Varma', runs: 10, balls: 6 },
+      bestBowler: { name: 'Josh Hazlewood', wickets: 1, runsConceded: 10, overs: '1.0' },
+      highestOver: { over: 0, humanOver: 1, runs: 10 },
+      biggestPartnership: 10,
+      players: ['Tilak Varma', 'Josh Hazlewood'],
+    };
+
+    assert.equal(
+      areHighlightsValid([
+        'A legendary career knock by Tilak Varma.',
+        'Josh Hazlewood took 1 wicket.',
+        'Scored 10 runs in 1.0 overs.',
+      ], facts),
+      false
+    );
+    assert.equal(
+      areHighlightsValid([
+        'Tilak Varma scored 10 runs off 6 balls.',
+        'Josh Hazlewood took 1 wicket for 10 runs.',
+        'Over 1 finished at 10/1.',
+      ], facts),
+      true
+    );
   });
 });

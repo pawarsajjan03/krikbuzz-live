@@ -290,6 +290,16 @@ a:hover { text-decoration: underline; }
   align-items: center;
   gap: var(--sp-2);
 }
+.sim-chip {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
 .innings-badge {
   padding: 2px var(--sp-2);
   border-radius: var(--radius);

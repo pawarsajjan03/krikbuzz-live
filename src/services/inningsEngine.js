@@ -1,4 +1,4 @@
-import { CONFIGURED_TEAMS, getInningsTeams } from '../config/matchConfig.js';
+import { ALL_PLAYER_NAMES, CONFIGURED_TEAMS, getInningsTeams } from '../config/matchConfig.js';
 import { computeScoreboard, MAX_LEGAL_BALLS } from './scoreboard.js';
 
 export const MAX_OVERS_PER_BOWLER = 4;
@@ -23,7 +23,19 @@ function nextAvailableBatter(batters, startIdx, excluded) {
 
 export function isLegacyBall(ball) {
   const team = ball?.batting_team ?? ball?.battingTeam ?? null;
-  return team === null || !CONFIGURED_TEAMS.includes(team);
+  if (team === null || !CONFIGURED_TEAMS.includes(team)) return true;
+
+  const batsman = ball?.batsman ?? null;
+  const bowler = ball?.bowler ?? null;
+  if (!batsman || !ALL_PLAYER_NAMES.includes(batsman)) return true;
+  if (!bowler || !ALL_PLAYER_NAMES.includes(bowler)) return true;
+
+  const nonStriker = ball?.non_striker ?? ball?.nonStriker ?? null;
+  if (nonStriker !== null && nonStriker !== '' && !ALL_PLAYER_NAMES.includes(nonStriker)) {
+    return true;
+  }
+
+  return false;
 }
 
 export function isRunOutBall(ball) {

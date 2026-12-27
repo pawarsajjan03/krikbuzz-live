@@ -6,6 +6,8 @@ import { createApp } from '../src/app.js';
 import { closePool, getPool, initSchema } from '../src/db/pool.js';
 import { deriveInningsState, isLegacyBall } from '../src/services/inningsEngine.js';
 import { generateNextBall } from '../src/services/simulator.js';
+import { computeInningsSummaryFacts, generateAndSaveInningsSummary } from '../src/services/summary.js';
+import { scoreCompletedOver } from '../src/services/predictions.js';
 import { resetDemoData } from '../scripts/reset-demo-data.js';
 
 describe('Legacy data handling (batting_team NULL)', () => {
@@ -190,8 +192,14 @@ describe('Legacy data handling (batting_team NULL)', () => {
   it('treats balls from unconfigured teams like legacy balls and starts a fresh cycle', async () => {
     const pool = getPool();
     assert.equal(isLegacyBall({ batting_team: 'Bhopal Blazers' }), true);
-    assert.equal(isLegacyBall({ batting_team: 'India' }), false);
-    assert.equal(isLegacyBall({ batting_team: 'Australia' }), false);
+    assert.equal(
+      isLegacyBall({ batting_team: 'India', batsman: 'Abhishek Sharma', bowler: 'Mitchell Starc' }),
+      false
+    );
+    assert.equal(
+      isLegacyBall({ batting_team: 'Australia', batsman: 'Travis Head', bowler: 'Jasprit Bumrah' }),
+      false
+    );
 
     // Insert a ball from an unconfigured previous team at seq 22 in cycle 4
     await pool.query(
@@ -213,5 +221,86 @@ describe('Legacy data handling (batting_team NULL)', () => {
     assert.equal(nextBall.innings, 1);
     assert.equal(nextBall.seq, 23);
     assert.equal(nextBall.battingTeam, 'India');
+  });
+
+  it('flags mixed innings with old fictional player names as legacy and handles them safely', async () => {
+    const pool = getPool();
+
+    const fictionalBatsmanBall = {
+      batting_team: 'India',
+      batsman: 'Amit Patwardhan',
+      non_striker: 'Sanju Samson',
+      bowler: 'Mitchell Starc',
+    };
+    const fictionalBowlerBall = {
+      batting_team: 'India',
+      batsman: 'Abhishek Sharma',
+      non_striker: 'Sanju Samson',
+      bowler: 'Grant Holbrook',
+    };
+    const fictionalNonStrikerBall = {
+      batting_team: 'India',
+      batsman: 'Abhishek Sharma',
+      non_striker: 'Nitin Bhosale',
+      bowler: 'Mitchell Starc',
+    };
+    const validSquadBall = {
+      batting_team: 'India',
+      batsman: 'Abhishek Sharma',
+      non_striker: 'Sanju Samson',
+      bowler: 'Mitchell Starc',
+    };
+
+    assert.equal(isLegacyBall(fictionalBatsmanBall), true);
+    assert.equal(isLegacyBall(fictionalBowlerBall), true);
+    assert.equal(isLegacyBall(fictionalNonStrikerBall), true);
+    assert.equal(isLegacyBall(validSquadBall), false);
+
+    // Mix an old fictional-player ball into cycle 5 (which already has valid ball seq 23)
+    await pool.query(
+      `INSERT INTO balls (
+         match_id, seq, cycle, innings, over, ball_in_over,
+         batsman, non_striker, bowler, batting_team, runs, extras, is_legal, is_wicket
+       )
+       VALUES ($1, 24, 5, 1, 0, 2, 'Amit Patwardhan', 'Nitin Bhosale', 'Grant Holbrook', 'India', 4, 0, true, false)`,
+      [matchId]
+    );
+    await pool.query('UPDATE matches SET last_seq = 24 WHERE id = $1', [matchId]);
+
+    // None of scorecard, analysis, ask, summaries, or prediction scoring should crash
+    const [scRes, anRes, askRes] = await Promise.all([
+      fetch(`${baseUrl}/api/matches/${matchId}/scorecard?cycle=5&innings=1`),
+      fetch(`${baseUrl}/api/matches/${matchId}/analysis?cycle=5&innings=1`),
+      fetch(`${baseUrl}/api/matches/${matchId}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'What is the score?' }),
+      }),
+    ]);
+    assert.equal(scRes.status, 200);
+    assert.equal(anRes.status, 200);
+    assert.equal(askRes.status, 200);
+
+    const facts = await computeInningsSummaryFacts(matchId, 5, 1);
+    assert.ok(facts);
+    const savedSummary = await generateAndSaveInningsSummary(matchId, 5, 1, {
+      llmCall: async () => { throw new Error('use template'); },
+    });
+    assert.ok(savedSummary);
+    assert.equal(savedSummary.highlights.length, 3);
+    assert.equal(await scoreCompletedOver(matchId, 5, 1, 0), 0);
+
+    const dry = await resetDemoData({ matchId, apply: false, pool, logger: () => {} });
+    assert.ok(dry.legacyCycles.includes(5));
+    assert.equal(dry.counts.balls, 2); // seq 22 (Bhopal Blazers) + seq 24 (fictional players)
+
+    const nextBall = await generateNextBall(matchId);
+    assert.equal(nextBall.cycle, 6);
+    assert.equal(nextBall.innings, 1);
+    assert.equal(nextBall.seq, 25);
+    assert.equal(nextBall.battingTeam, 'India');
+
+    const mRow = await pool.query('SELECT last_seq FROM matches WHERE id = $1', [matchId]);
+    assert.equal(mRow.rows[0].last_seq, 25);
   });
 });

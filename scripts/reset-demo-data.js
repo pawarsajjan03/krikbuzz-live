@@ -1,12 +1,13 @@
 import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONFIGURED_TEAMS } from '../src/config/matchConfig.js';
+import { ALL_PLAYER_NAMES, CONFIGURED_TEAMS } from '../src/config/matchConfig.js';
 import { closePool, getPool, initSchema } from '../src/db/pool.js';
 
 /**
- * Clean legacy demo data (balls with batting_team IS NULL or not in CONFIGURED_TEAMS,
- * summaries/predictions of those cycles, and old chat messages) for a single match
+ * Clean legacy demo data (balls with batting_team NULL or not in CONFIGURED_TEAMS,
+ * or batsman/bowler/non_striker not in current squads, summaries/predictions of those
+ * cycles, and chat messages older than the first non-legacy ball) for a single match
  * without lowering last_seq or touching users, ADMIN_EMAIL, or judge accounts.
  *
  * Defaults to DRY RUN (apply = false).
@@ -17,7 +18,23 @@ export async function resetDemoData({
   pool = getPool(),
   logger = console.log,
   configuredTeams = CONFIGURED_TEAMS,
+  configuredPlayers = ALL_PLAYER_NAMES,
 } = {}) {
+  const legacyWhere = `(
+    batting_team IS NULL
+    OR NOT (batting_team = ANY($2::text[]))
+    OR batsman IS NULL
+    OR NOT (batsman = ANY($3::text[]))
+    OR bowler IS NULL
+    OR NOT (bowler = ANY($3::text[]))
+    OR (non_striker IS NOT NULL AND non_striker <> '' AND NOT (non_striker = ANY($3::text[])))
+  )`;
+  const nonLegacyWhere = `(
+    batting_team = ANY($2::text[])
+    AND batsman = ANY($3::text[])
+    AND bowler = ANY($3::text[])
+    AND (non_striker IS NULL OR non_striker = '' OR non_striker = ANY($3::text[]))
+  )`;
   const client = await pool.connect();
 
   try {
@@ -45,19 +62,17 @@ export async function resetDemoData({
     const legacyCyclesRes = await client.query(
       `SELECT DISTINCT cycle
        FROM balls
-       WHERE match_id = $1
-         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))
+       WHERE match_id = $1 AND ${legacyWhere}
        ORDER BY cycle ASC`,
-      [matchId, configuredTeams]
+      [matchId, configuredTeams, configuredPlayers]
     );
     const legacyCycles = legacyCyclesRes.rows.map((r) => r.cycle);
 
     const legacyBallsRes = await client.query(
       `SELECT COUNT(*)::int AS cnt
        FROM balls
-       WHERE match_id = $1
-         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))`,
-      [matchId, configuredTeams]
+       WHERE match_id = $1 AND ${legacyWhere}`,
+      [matchId, configuredTeams, configuredPlayers]
     );
     const ballsCount = legacyBallsRes.rows[0].cnt;
 
@@ -84,9 +99,8 @@ export async function resetDemoData({
     const firstNewBallRes = await client.query(
       `SELECT MIN(created_at) AS first_new_at
        FROM balls
-       WHERE match_id = $1
-         AND batting_team = ANY($2::text[])`,
-      [matchId, configuredTeams]
+       WHERE match_id = $1 AND ${nonLegacyWhere}`,
+      [matchId, configuredTeams, configuredPlayers]
     );
     const firstNewAt = firstNewBallRes.rows[0].first_new_at;
 
@@ -121,8 +135,8 @@ export async function resetDemoData({
 
     if (!apply) {
       logger(`DRY RUN for match "${matchId}" (nothing deleted):`);
-      logger(`  Legacy cycles (NULL or unconfigured batting_team): ${legacyCycles.length ? legacyCycles.join(', ') : 'none'}`);
-      logger(`  balls (legacy / unconfigured team): ${counts.balls}`);
+      logger(`  Legacy cycles (NULL/unconfigured team or non-squad player): ${legacyCycles.length ? legacyCycles.join(', ') : 'none'}`);
+      logger(`  balls (legacy): ${counts.balls}`);
       logger(`  innings_summaries (legacy cycles): ${counts.summaries}`);
       logger(`  predictions (legacy cycles): ${counts.predictions}`);
       logger(`  chat_messages (${chatMode}): ${counts.chatMessages}`);
@@ -152,9 +166,8 @@ export async function resetDemoData({
 
     const db = await client.query(
       `DELETE FROM balls
-       WHERE match_id = $1
-         AND (batting_team IS NULL OR NOT (batting_team = ANY($2::text[])))`,
-      [matchId, configuredTeams]
+       WHERE match_id = $1 AND ${legacyWhere}`,
+      [matchId, configuredTeams, configuredPlayers]
     );
 
     let deletedChat = 0;

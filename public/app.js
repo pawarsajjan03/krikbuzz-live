@@ -1630,8 +1630,8 @@
     const s = state.score;
     const battingName = s?.battingTeam || 'Krikbuzz Live';
     const baseText = s
-      ? `${battingName} ${s.runs}/${s.wickets} (${s.overs})${s.chaseStatus ? ` - ${s.chaseStatus}` : ''}, Krikbuzz Live`
-      : 'Krikbuzz Live - live cricket scores';
+      ? `${battingName} ${s.runs}/${s.wickets} (${s.overs})${s.chaseStatus ? ` - ${s.chaseStatus}` : ''} (simulated), Krikbuzz Live`
+      : 'Krikbuzz Live - simulated live cricket scores';
     const url = window.location.href;
     const shareText = `${baseText} ${url}`;
 

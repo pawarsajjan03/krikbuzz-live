@@ -4,6 +4,7 @@ import { getPool } from '../db/pool.js';
 import { matchEvents } from '../events/matchEvents.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { computeAnalysis } from '../services/analysis.js';
+import { isLegacyBall } from '../services/inningsEngine.js';
 import { getCurrentState } from '../services/matchState.js';
 import { computeScorecard } from '../services/scoreboard.js';
 import { formatBall, generateNextBall } from '../services/simulator.js';
@@ -259,7 +260,7 @@ router.get('/:id/analysis', async (req, res) => {
     const otherBalls = innings === 2 ? inn1Balls : inn2Balls;
 
     let target = null;
-    const modernInn1 = inn1Balls.filter((b) => b.batting_team !== null);
+    const modernInn1 = inn1Balls.filter((b) => !isLegacyBall(b));
     if (innings === 2 && modernInn1.length > 0) {
       target =
         modernInn1.reduce(
